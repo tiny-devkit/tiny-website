@@ -81,11 +81,11 @@ jobs:
             - 'tiny/components/*'
             - 'tiny/native/host-core-wasm'
             - 'tiny/native/skyline-css-wasm'
-            - 'tiny-web/hosts/*'
-            - 'tiny-web/sdks/*'
-            - 'tiny-devtool/apps/devtool'
-            - 'tiny-devtool/apps/devtool-simulator'
-            - 'tiny-devtool/tools/cli'
+            - 'tiny-web/host'
+            - 'tiny-web/sdk'
+            - 'tiny-devtool/web'
+            - 'tiny-devtool/simulator'
+            - 'tiny-devtool/cli'
             - 'tiny-website'
           linkWorkspacePackages: true
           preferWorkspacePackages: true

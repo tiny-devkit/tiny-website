@@ -1,7 +1,7 @@
 # @tiny-devkit/website
 
 Prerendered architecture site for the Tiny mini-program engine. Page text lives
-in Markdown ([`docs/site/`](../docs/site/CONTEXT.md)); this package only holds
+in Markdown ([`docs/`](docs/CONTEXT.md)); this package only holds
 the shell, the renderer, and the build steps. Deployed to GitHub Pages.
 
 ## Routes
@@ -11,15 +11,15 @@ indexed and fetched by tools that do not run JavaScript.
 
 | URL | Source | Content |
 | --- | --- | --- |
-| `/` | [docs/site/home.md](../docs/site/home.md) | Engine overview, contracts, host matrix, evidence, quick start |
-| `/architecture/` | [docs/site/architecture.md](../docs/site/architecture.md) | Boundaries, real dependency edges, boot sequence, relay matrix, state ownership |
-| `/compiler/` | [docs/site/compiler.md](../docs/site/compiler.md) | Discovery, naming config, WXML → ProcGen, scoped CSS, scripts, manifest, output tree, diagnostics |
-| `/runtime/` | [docs/site/runtime.md](../docs/site/runtime.md) | Host-independent service thread, naming, setData/observers, events, component semantics, adapter, built-ins, isolation, canvas |
-| `/protocol/` | [docs/site/protocol.md](../docs/site/protocol.md) | Envelope, handshake, transport, batching, errors, JSON-safe rules, message catalog |
-| `/hosts/` | [docs/site/hosts.md](../docs/site/hosts.md) | Runtime purity, host-web, components-web, startup handshake, thread contract, canvas/asset/API injections, devtool/test hosts, checklist |
-| `/debugger/` | [docs/site/debugger.md](../docs/site/debugger.md) | Embedded live debugger, panel/host architecture, build pipeline, relative-path contract, limits |
-| `/testing/` | [docs/site/testing.md](../docs/site/testing.md) | Gate, browser flows, unit tests, fixtures, Taro compatibility, uncovered areas |
-| `/status/` | [docs/site/status.md](../docs/site/status.md) | Maturity, known gaps, host gaps, roadmap, invariants |
+| `/` | [docs/home.md](docs/home.md) | Engine overview, contracts, host matrix, evidence, quick start |
+| `/architecture/` | [docs/architecture.md](docs/architecture.md) | Boundaries, real dependency edges, boot sequence, relay matrix, state ownership |
+| `/compiler/` | [docs/compiler.md](docs/compiler.md) | Discovery, naming config, WXML → ProcGen, scoped CSS, scripts, manifest, output tree, diagnostics |
+| `/runtime/` | [docs/runtime.md](docs/runtime.md) | Host-independent service thread, naming, setData/observers, events, component semantics, adapter, built-ins, isolation, canvas |
+| `/protocol/` | [docs/protocol.md](docs/protocol.md) | Envelope, handshake, transport, batching, errors, JSON-safe rules, message catalog |
+| `/hosts/` | [docs/hosts.md](docs/hosts.md) | Runtime purity, host-web, components-web, startup handshake, thread contract, canvas/asset/API injections, devtool/test hosts, checklist |
+| `/debugger/` | [docs/debugger.md](docs/debugger.md) | Embedded live debugger, panel/host architecture, build pipeline, relative-path contract, limits |
+| `/testing/` | [docs/testing.md](docs/testing.md) | Gate, browser flows, unit tests, fixtures, Taro compatibility, uncovered areas |
+| `/status/` | [docs/status.md](docs/status.md) | Maturity, known gaps, host gaps, roadmap, invariants |
 
 The `/debugger/` page embeds the debugger app, which is served from
 `/devtool/` (not a page).
@@ -27,7 +27,7 @@ The `/debugger/` page embeds the debugger app, which is served from
 ## Structure
 
 ```text
-vite-plugin-docs.js         # compiles docs/site/*.md into React page modules
+vite-plugin-docs.js         # compiles docs/*.md into React page modules
 scripts/prerender.mjs       # SSR pass → static pages + llms.txt/sitemap/markdown
 src/
 ├── entry-client.jsx        # hydrate the prerendered markup
@@ -39,13 +39,13 @@ src/
 │   └── ui.jsx              # Section/Card/Flow/Sequence/Table/CodeBlock/PageNav/Pill
 └── content/
     ├── site.js             # base-aware URL helpers
-    ├── pages.js            # glob over docs/site, route + nav metadata
+    ├── pages.js            # glob over docs, route + nav metadata
     ├── parse.js            # Markdown → page AST, with contract validation
     ├── frontmatter.js      # frontmatter parsing + metadata checks
     └── render.js           # AST → the ui.jsx vocabulary
 ```
 
-Adding a page means adding `docs/site/<route>.md` with `name` and `order`
+Adding a page means adding `docs/<route>.md` with `name` and `order`
 frontmatter: routes, navigation, titles, sitemap and `llms.txt` all derive from
 it. Nothing in `src/` lists pages by hand.
 
@@ -90,7 +90,7 @@ pnpm site:preview # serve the existing dist/
 Working on content only (no devtool rebuild):
 
 ```bash
-pnpm --filter @tiny-devkit/website dev      # Vite reads docs/site/*.md directly
+pnpm dev       # Vite reads docs/*.md directly
 pnpm --filter @tiny-devkit/website build    # client + SSR + prerender
 pnpm --filter @tiny-devkit/website test     # contract tests (node:test)
 ```
@@ -132,7 +132,7 @@ the same build works at `/devtool/` and at a GitHub Pages prefix such as
 `/tiny/devtool/`.
 
 `devtool` and `assets` are reserved route names: the prerender step fails if a
-`docs/site/` file would overwrite either directory.
+`docs/` file would overwrite either directory.
 
 ## Deploy
 

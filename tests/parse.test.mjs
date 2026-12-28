@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { parseDocument } from '../src/content/parse.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
-const protocolPath = path.join(here, '..', 'docs', 'site', 'protocol.md')
+const protocolPath = path.join(here, '..', 'docs', 'protocol.md')
 
 const page = (body) => `---
 name: '页面'

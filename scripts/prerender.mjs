@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const repoDir = rootDir
 const distDir = path.join(rootDir, 'dist')
-const sourceDir = path.join(rootDir, 'docs', 'site')
+const sourceDir = path.join(rootDir, 'docs')
 const serverEntry = path.join(rootDir, '.cache', 'ssr', 'entry-server.js')
 
 const SITE_NAME = 'Tiny 小程序引擎'
@@ -40,7 +40,7 @@ function gitDate(slug) {
   try {
     const value = execFileSync(
       'git',
-      ['log', '-1', '--format=%cs', '--', `docs/site/${slug}.md`],
+      ['log', '-1', '--format=%cs', '--', `docs/${slug}.md`],
       { cwd: repoDir },
     )
       .toString()

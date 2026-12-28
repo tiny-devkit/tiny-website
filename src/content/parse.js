@@ -5,13 +5,13 @@ import remarkDirective from 'remark-directive'
 import { fail, splitFrontmatter, TONES } from './frontmatter.js'
 
 /**
- * Turns the restricted Markdown used in `docs/site/*.md` into the small
+ * Turns the restricted Markdown used in `docs/*.md` into the small
  * serializable AST the site renders.
  *
  * Body syntax is plain CommonMark + GFM (tables, autolinks), plus
  * `remark-directive` containers for the UI vocabulary. Everything outside that
  * vocabulary fails the build, so pages cannot drift from the contract in
- * `docs/site/CONTEXT.md`.
+ * `docs/CONTEXT.md`.
  */
 
 const processor = unified().use(remarkParse).use(remarkGfm).use(remarkDirective)

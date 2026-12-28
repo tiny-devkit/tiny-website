@@ -1,7 +1,7 @@
 import { siteBase } from './site'
 
 /**
- * Every page of the site is a file in `docs/site/`. The route comes from the
+ * Every page of the site is a file in `docs/`. The route comes from the
  * file name (`home.md` → `/`, `runtime.md` → `/runtime/`), the nav order from
  * `frontmatter.order`, and the label/title from `name` / `pageTitle`.
  *
@@ -10,7 +10,7 @@ import { siteBase } from './site'
 
 const modules = import.meta.glob(
   // `CONTEXT.md` is the contract for these files, not a page.
-  ['../../docs/site/*.md', '!../../docs/site/CONTEXT.md'],
+  ['../../docs/*.md', '!../../docs/CONTEXT.md'],
   { eager: true },
 )
 

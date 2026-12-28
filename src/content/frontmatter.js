@@ -6,7 +6,7 @@ const LAYOUTS = new Set(['home'])
 const BUTTON_VARIANTS = new Set(['primary', 'ghost'])
 
 /**
- * Splits `docs/site/*.md` frontmatter from the body and validates the page
+ * Splits `docs/*.md` frontmatter from the body and validates the page
  * metadata. Frontmatter is plain YAML, so editors and agents can treat it as
  * ordinary YAML; the shape below is the part that is checked.
  */

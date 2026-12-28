@@ -2,7 +2,7 @@ import path from 'node:path'
 import { parseDocument } from './src/content/parse.js'
 
 /**
- * Vite plugin that turns `docs/site/*.md` into React page modules.
+ * Vite plugin that turns `docs/*.md` into React page modules.
  *
  * Parsing happens at build time, so contract violations fail `vite build` (and
  * surface as an overlay in dev) instead of shipping a silently wrong page.
@@ -12,7 +12,7 @@ export function docsPlugin({ root }) {
     name: 'tiny-docs',
     enforce: 'pre',
     transform(source, id) {
-      if (!id.endsWith('.md') || !id.includes(`${path.sep}docs${path.sep}site${path.sep}`)) {
+      if (!id.endsWith('.md') || !id.includes(`${path.sep}docs${path.sep}`)) {
         return null
       }
       const file = path.relative(root, id)

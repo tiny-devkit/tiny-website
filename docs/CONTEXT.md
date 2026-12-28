@@ -1,6 +1,6 @@
 # Site content contract
 
-`docs/site/*.md` is the single source for the architecture site. The website
+`docs/*.md` is the single source for the architecture site. The website
 parses these files at build time with the small vocabulary below; anything
 outside it fails `vite build` with a `file:line` error. Editing content means
 editing Markdown only — never the renderer.
@@ -115,9 +115,8 @@ opened with.
 ## Preview
 
 ```bash
-pnpm site:dev      # Vite on :4173, edit docs/site/*.md and reload
-pnpm site:check    # build + validate the published output
+pnpm dev      # Vite on :4173, edit docs/*.md and reload
+pnpm check    # validate the built output
 ```
 
-`website/tests/parse.test.mjs` covers the parser contract; run it with
-`pnpm --filter @tiny-devkit/website test`.
+`tests/parse.test.mjs` covers the parser contract; run it with `pnpm test`.
