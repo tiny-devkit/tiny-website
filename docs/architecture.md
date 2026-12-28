@@ -350,7 +350,7 @@ iOS 路径不使用 iframe 或 `host.html`；页面切换由 `HostCoreRuntime` �
 :::
 
 :::card{title="每个线程一份 glass-easel"}
-宿主代码只从 `@tiny-devkit/runtime/glass-easel` 导入 glass-easel；host 包声明 `glass-easel` 为 peer dependency，Vite 配置使用 `dedupe: ['glass-easel']`。service 和 render 是两个 JS realm，各自持有一份 module instance 和 `ComponentSpace`，不能跨线程传递 glass-easel 对象。
+宿主代码只从 `@tiny-devkit/runtime/glass-easel` 导入 glass-easel；`@tiny-devkit/runtime` 是生态中唯一直接依赖并出口 `glass-easel` 的包，下游包不再声明 `glass-easel` 依赖或 peerDependency（打包去重对象统一为 `@tiny-devkit/runtime`）。service 和 render 是两个 JS realm，各自持有一份 module instance 和 `ComponentSpace`，不能跨线程传递 glass-easel 对象。
 :::
 
 :::card{title="内核不引用浏览器 API"}
