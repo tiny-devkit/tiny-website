@@ -15,7 +15,7 @@ stats:
   - ['7', '生态仓库']
   - ['14', '核心包']
   - ['970', '单元测试']
-  - ['97', '浏览器步骤']
+  - ['85', '浏览器步骤']
 description: 'Tiny 是一个基于 glass-easel 的小程序引擎：编译 WXML/WXSS/TS，service 与 render 双线程运行，支持 WebView 与 Flutter Skyline，核心内核完全宿主无关。'
 name: '概览'
 pageTitle: 'Tiny 小程序引擎：编译、双线程运行时与多端宿主'
@@ -107,7 +107,7 @@ service 在权威的 glass-easel 树里执行用户页面/组件 WXML 模板、�
 :::
 
 :::card{tag="testing" title="靠真实小程序验证"}
-970 个单元测试（892 JS/TS + 78 Rust）、97 个浏览器步骤、12 个 WebView 测试小程序与 `parity-demo` 双渲染基准。
+970 个单元测试（892 JS/TS + 78 Rust）、85 个浏览器步骤、11 个 WebView 测试小程序与 `parity-demo` 双渲染基准。
 
 [进入测试与验收 →](#/testing)
 :::
@@ -178,7 +178,7 @@ Web 宿主与 Web 调试器共用 `WasmBrowserHost`（Rust HostCore + wasm）；
 
 ## 这些能力都有自动化测试 {kicker="测试覆盖"}
 
-970 个单元测试（892 JS/TS + 78 Rust）与 97 个浏览器步骤覆盖编译、协议、核心运行时、组件语义与多端宿主链路。
+970 个单元测试（892 JS/TS + 78 Rust）与 85 个浏览器步骤覆盖编译、协议、核心运行时、组件语义与多端宿主链路。
 
 ::::cards{layout="three"}
 :::card{title="真实示例小程序"}
@@ -207,7 +207,7 @@ Behavior 合并、observers、relations、generics、definitionFilter、pureData
 ::::
 
 :::callout{title="也要看清没有覆盖的部分"}
-当前测试覆盖核心链路、组件语义、兼容输入、内部命名、样式隔离、12 个 WebView 测试小程序及 Skyline 端到端 smoke。开放接口/支付/真实账号体系、部分原生 iOS API、跨会话冷启动恢复、视觉回归和性能基线仍未完成，[现状页会逐项说明](#/status)。
+当前测试覆盖核心链路、组件语义、兼容输入、内部命名、样式隔离、11 个 WebView 测试小程序及 Skyline 端到端 smoke。开放接口/支付/真实账号体系、部分原生 iOS API、跨会话冷启动恢复、视觉回归和性能基线仍未完成，[现状页会逐项说明](#/status)。
 :::
 
 ## 从源码跑到调试器 {kicker="快速开始"}

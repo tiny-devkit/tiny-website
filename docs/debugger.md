@@ -5,7 +5,7 @@ eyebrow: '在线调试器'
 lede: >-
   这是 tiny-devtool Web 调试器（tiny-devkit/tiny-devtool 的 web/ 包）的生产构建，会随网站一起发布。它通过 `@tiny-devkit/web-sdk` 启动 service 逻辑树和每页 render 树，加载 `tiny-tests` 里的真实编译产物，并提供应用列表、设备框、宿主导航、页面导航、生命周期控制、Console 和 Elements；本地开发除 `tiny dev` 浏览器调试器外，还可使用 Electron 桌面端（`tiny-devtool/desktop`）同时调试 WebView 与 Skyline 页面。
 stats:
-  - ['12', '测试应用']
+  - ['11', '测试应用']
   - ['1', 'service iframe']
   - ['每页', 'render iframe']
   - ['3', '应用保活']
@@ -22,11 +22,11 @@ order: 7
 
 ## 直接打开调试器 {#live kicker="在线运行" nav="在线调试器"}
 
-面板会列出 `tiny-tests`（`apps/` 与 `e2e/`）下的全部 12 个 WebView 测试应用。第一次打开时进入应用列表，点击应用后启动运行时，默认从它的首页开始。
+面板会列出 `tiny-tests`（`apps/` 与 `e2e/`）下的全部 11 个 WebView 测试应用。第一次打开时进入应用列表，点击应用后启动运行时，默认从它的首页开始。
 
 本地开发项目时，`tiny dev <project>`（`@tiny-devkit/cli`）会启动同一套调试器的单项目模式：自动打开当前项目、隐藏应用列表，并在保存后重新编译并通过 SSE 刷新当前调试会话。如需调试 Skyline 页面，可使用 `tiny-devtool/desktop` Electron 混合调试器。
 
-:::embed{src="./devtool/index.html" title="Tiny 在线调试器" label="Tiny Runtime Debugger" badge="12 个测试应用" open="在新标签页打开 ↗"}
+:::embed{src="./devtool/index.html" title="Tiny 在线调试器" label="Tiny Runtime Debugger" badge="11 个测试应用" open="在新标签页打开 ↗"}
 :::
 
 :::callout{title="这里跑的是真实运行时"}
@@ -41,7 +41,7 @@ iframe 里的面板通过 `tiny-devtool/web/src/runtimeClient.ts` 的 `DevtoolRu
 | step | title | detail | accent |
 | --- | --- | --- | --- |
 | 01 · 调试器 UI | @tiny-devkit/cli | 复用 cli/dist/devtool-ui（可由 TINY_DEVTOOL_UI_DIR 覆盖） | yes |
-| 02 · 测试应用 | TINY_TESTS_DIR | 扫描 tiny-tests 的 apps/* 与 e2e/*（12 个 fixture） | |
+| 02 · 测试应用 | TINY_TESTS_DIR | 扫描 tiny-tests 的 apps/* 与 e2e/*（11 个 fixture） | |
 | 03 · 编译 | @tiny-devkit/compiler | 编译 manifest · templates · styles · service 并剥离 source map | |
 | 04 · 组装 | Vite publicDir | 写入 .cache/site-public/devtool → dist/devtool | |
 | 05 · 嵌入 | 网站 iframe | ./devtool/index.html · 同源静态资源 | yes |
@@ -50,7 +50,7 @@ iframe 里的面板通过 `tiny-devtool/web/src/runtimeClient.ts` 的 `DevtoolRu
 :::::split
 ::::stack
 :::card{tag="脚本" title="tiny-website/scripts/build-site-devtool.mjs"}
-定位 `@tiny-devkit/cli` 内置的 `dist/devtool-ui`、扫描 `TINY_TESTS_DIR` 下的测试应用、用 `@tiny-devkit/compiler` 编译并写入 `apps.json`，最后复制到 Vite 的 `publicDir`（`.cache/site-public/devtool`）。需要更小产物时，可通过 `TINY_SITE_DEVTOOL_APPS=demo,mini` 只编译子集。
+定位 `@tiny-devkit/cli` 内置的 `dist/devtool-ui`、扫描 `TINY_TESTS_DIR` 下的测试应用、用 `@tiny-devkit/compiler` 编译并写入 `apps.json`，最后复制到 Vite 的 `publicDir`（`.cache/site-public/devtool`）。需要更小产物时，可通过 `TINY_SITE_DEVTOOL_APPS=demo,taro3-todo` 只编译子集。
 :::
 
 :::card{tag="Vite" title="publicDir 指向 .cache"}
@@ -69,7 +69,7 @@ TINY_REQUIRE_DEVTOOL=1 pnpm check                 # 校验页面与 dist/devtool
 pnpm preview                                      # 本地预览 dist/
 
 # 只发布部分测试应用，方便本地快速验证
-TINY_TESTS_DIR=../tiny-tests TINY_SITE_DEVTOOL_APPS=demo,mini pnpm build:full
+TINY_TESTS_DIR=../tiny-tests TINY_SITE_DEVTOOL_APPS=demo,taro3-todo pnpm build:full
 ```
 :::::
 
@@ -128,7 +128,7 @@ Console 显示结构化诊断（最多保留 500 条），Elements 显示 `runti
 
 ::::cards{layout="three"}
 :::card{title="WebView 测试应用"}
-默认发布 `tiny-tests` 全部 12 个 WebView 测试应用，已移除 `.map` 产物；Skyline 页面需使用 `tiny-devtool/desktop` 或 `tiny-ios` 体验。
+默认发布 `tiny-tests` 全部 11 个 WebView 测试应用，已移除 `.map` 产物；Skyline 页面需使用 `tiny-devtool/desktop` 或 `tiny-ios` 体验。
 :::
 
 :::card{title="纯静态"}

@@ -3,13 +3,13 @@ title: '用真实小程序验收，'
 highlight: '不只跑单元测试'
 eyebrow: '测试与验收'
 lede: >-
-  Tiny 的验收体系按多仓库边界分层：核心仓 `tiny` 跑四重静态架构守卫、601 个 JS/TS 单测与 78 个 Rust 单测；各宿主仓跑自己的单测与端到端 smoke（严格 CSP Web SDK、`tiny dev`、Electron Skyline、iOS 模拟器）；`tiny-tests` 则编译 12 个真实 WebView 小程序与 `parity-demo` 双渲染基准，在 Chromium 中执行 97 个真实交互步骤并与微信 3.17.5 对拍。
+  Tiny 的验收体系按多仓库边界分层：核心仓 `tiny` 跑四重静态架构守卫、601 个 JS/TS 单测与 78 个 Rust 单测；各宿主仓跑自己的单测与端到端 smoke（严格 CSP Web SDK、`tiny dev`、Electron Skyline、iOS 模拟器）；`tiny-tests` 则编译 11 个真实 WebView 小程序与 `parity-demo` 双渲染基准，在 Chromium 中执行 85 个真实交互步骤并与微信 3.17.5 对拍。
 stats:
   - ['970', '单元测试（JS+Rust）']
-  - ['97', '浏览器步骤']
-  - ['13', '测试小程序']
+  - ['85', '浏览器步骤']
+  - ['12', '测试小程序']
   - ['4', '静态架构守卫']
-description: '小程序引擎的测试与验收体系：四重静态守卫、970 个 JS/TS 与 Rust 单元测试、97 个浏览器步骤、12 个 WebView fixture + parity-demo、微信 3.17.5 对拍与 iOS/Desktop Skyline 验收。'
+description: '小程序引擎的测试与验收体系：四重静态守卫、970 个 JS/TS 与 Rust 单元测试、85 个浏览器步骤、11 个 WebView fixture + parity-demo、微信 3.17.5 对拍与 iOS/Desktop Skyline 验收。'
 name: '测试'
 pageTitle: '测试与验收 · Tiny 小程序引擎'
 order: 8
@@ -24,8 +24,8 @@ order: 8
 | `tiny` | `pnpm lint && pnpm build && pnpm check:all && pnpm test && pnpm host-core:test && pnpm release:pack` | Biome 检查、14 个核心包（含 WASM）构建、4 项静态守卫、601 个 JS/TS 单测、78 个 Rust 单测与 14 包 tarball 打包 |
 | `tiny-web` | `pnpm build && pnpm test && pnpm sdk:web:check` | 237 个单测（`host-web` + `web-sdk`）与 Chromium/Firefox/WebKit 严格 CSP 静态线程 smoke |
 | `tiny-devtool` | `pnpm build && pnpm test && pnpm tiny:dev:check && pnpm desktop:skyline:smoke` | 38 个单测、`tiny dev` 热重建与会话刷新 smoke、Electron + `libflutter_engine` 离屏渲染与命中测试 smoke |
-| `tiny-ios` | `pnpm build:host && pnpm ios:tinykit:test && pnpm ios:sim` | `@tiny-devkit/host-ios` 构建、TinyKit SwiftPM 单测、12 个 WebView fixture + `parity-demo` 模拟器 smoke 与截图 |
-| `tiny-tests` | `pnpm check && pnpm accept:browser` | 平台基线/API 画廊/parity-demo 静态检查、并发编译全部 12 个 WebView fixture 与 Chromium 端到端验收 |
+| `tiny-ios` | `pnpm build:host && pnpm ios:tinykit:test && pnpm ios:sim` | `@tiny-devkit/host-ios` 构建、TinyKit SwiftPM 单测、11 个 WebView fixture + `parity-demo` 模拟器 smoke 与截图 |
+| `tiny-tests` | `pnpm check && pnpm accept:browser` | 平台基线/API 画廊/parity-demo 静态检查、并发编译全部 11 个 WebView fixture 与 Chromium 端到端验收 |
 | `tiny-website` | `pnpm test && pnpm build:full && pnpm check` | 16 个 Markdown 契约单测、内嵌调试器组装、静态预渲染与死链/base/AI 产物校验 |
 
 :::callout{title="四重核心静态守卫（tiny: pnpm check:all）"}
@@ -35,18 +35,17 @@ order: 8
 4. `check:skyline-layers`：校验 `renderers/skyline-flutter` 6 层 Dart DAG 与 `native/skyline-core` 模块边界。
 :::
 
-## 97 个浏览器步骤怎么分配 {#flows kicker="浏览器流程"}
+## 85 个浏览器步骤怎么分配 {#flows kicker="浏览器流程"}
 
-`tiny-tests/scripts/gate/accept-browser.mjs` 并发编译全部 12 个 WebView fixture 到 `tiny-tests/host/generated/apps/<id>/generated`，启动无 UI 测试宿主并在单个 Chromium 内并行跑完 5 段核心流程；传入 `TINY_DEVTOOL_URL` 时同步运行第 6 段调试器流程，共 97 步真实点击、输入、导航与断言：
+`tiny-tests/scripts/gate/accept-browser.mjs` 并发编译全部 11 个 WebView fixture 到 `tiny-tests/host/generated/apps/<id>/generated`，启动无 UI 测试宿主并在单个 Chromium 内并行跑完 4 段核心流程；传入 `TINY_DEVTOOL_URL` 时同步运行第 5 段调试器流程，共 85 步真实点击、输入、导航与断言：
 
 | 流程 | 测试小程序 | 步数 | 验证内容 |
 | --- | --- | --- | --- |
 | P0 demo | `tiny-tests/e2e/demo` | 36 | 双线程启动、内置组件、按钮矩阵、样式作用域、事件、导航、EventChannel、storage、WXS 事件、滚动锁、`onPageScroll`、canvas 诊断、组件语义、virtualHost、零 console error |
-| 现有示例 | `tiny-tests/apps/mini` | 12 | 真实 todos、双 add-button 实例、import/include/template、输入、ECharts 柱状图像素、子包、warning |
-| Taro 3 | `tiny-tests/apps/todo` | 7 | Redux todos、输入 + Enter、勾选、筛选、清空、零错误 |
+| Taro 3 | `tiny-tests/apps/taro3-todo` | 7 | Redux todos、输入 + Enter、勾选、筛选、清空、零错误 |
 | WeChat demo | `tiny-tests/apps/wechat-demo` | 13 | 组件索引、button 页、aria、text、swiper autoplay、radio、storage API 页、navigator、WXS 拖拽、Canvas 2D/WebGL、零错误 |
 | API probe | `tiny-tests/e2e/api-probe` | 10 | 确定性 API（storage/batch/fs/offscreen/worker）、请求/下载、媒体选择、音频、扫码诚实失败、map context、零错误 |
-| 调试器（按需） | `tiny-devtool/web` | 19 | 默认列表和启动、状态投影、元素树、导航/返回、逐个预览测试应用、3 应用 LRU 保活、页面栈上限、Reload/Close app、零错误 |
+| 调试器（按需） | `tiny-devtool/web` | 19 | 默认列表和启动、状态投影、元素树、导航/返回、逐个预览测试应用、内置/自定义 tabBar 切换、3 应用 LRU 保活、页面栈上限、Reload/Close app、零错误 |
 
 ::::split
 :::card{title="检查哪些内容"}
@@ -109,19 +108,18 @@ TINY_CORE_DIR=../tiny TINY_TESTS_DIR=../tiny-tests pnpm desktop:skyline:smoke
 - `tiny-ios` 的 `pnpm ios:sim` 覆盖 `tiny-tests` 中的全部 WebView fixture 与 `parity-demo`，验证 UniFFI HostCore 启动、首屏、页面导航/tab 切换、Canvas 2D display-list 回放与 3 会话 LRU 保活（`-TINY_LRU_SMOKE`）。
 - `tiny-devtool` 的 `pnpm desktop:skyline:smoke` 编译 `tiny-tests/parity-demo`（含 `.fpcssb`），在真实 Electron `BrowserWindow` + `utilityProcess` 中加载 `libflutter_engine` 渲染 `renderers/skyline-flutter`，校验 `"TSFM"` 共享内存非空像素、命中测试并保存截图。
 
-## 13 个测试小程序（12 WebView + 1 双渲染基准） {#fixtures kicker="测试小程序"}
+## 12 个测试小程序（11 WebView + 1 双渲染基准） {#fixtures kicker="测试小程序"}
 
-`tiny-tests` 包含 12 个 WebView 验收小程序（`apps/` 9 个 + `e2e/` 3 个）以及 1 个双渲染基准工程 `parity-demo/`。
+`tiny-tests` 包含 11 个 WebView 验收小程序（`apps/` 7 个社区/官方示例 + `e2e/` 4 个自建验收工程）以及 1 个双渲染基准工程 `parity-demo/`。
 
-12 个 WebView fixture 的 `app.json` 均强制声明 `renderer: "webview"`、`componentFramework: "glass-easel"` 和 `glassEaselWebview: true`，`project.config.json` 统一使用基础库 `3.17.5` 与 `setting.useGlassEaselForWxml: true`，由 `pnpm check:fixture-platform` 静态守卫。
+11 个 WebView fixture 的 `app.json` 均强制声明 `renderer: "webview"`、`componentFramework: "glass-easel"` 和 `glassEaselWebview: true`，`project.config.json` 统一使用基础库 `3.17.5` 与 `setting.useGlassEaselForWxml: true`，由 `pnpm check:fixture-platform` 静态守卫。
 
 | Fixture | 位置与形态 | 覆盖内容 | 验收入口 |
 | --- | --- | --- | --- |
-| `demo` | `e2e/` · 6 页 + 11 组件 | P0 内置组件、样式作用域、导航、storage、滚动、WXS、canvas、按钮矩阵、Behavior/observers/relations、styleIsolation、externalClasses、virtualHost | 浏览器 + iOS |
-| `mini` | `apps/` · 3 页 + 1 分包页 + 2 组件 | 真实 todos、import/include/template、animation、ECharts 离屏 canvas、静态资源解析 | 浏览器 + iOS |
-| `todo` | `apps/` · 1 页（Taro 3 预构建） | webpackJsonp、外部 WXS、递归模板、循环 usingComponents、Enter 提交与 Redux todos | 浏览器 + iOS |
-| `wechat-demo` | `apps/` · 4 主包页 + 2 分包（125 页） | 微信官方组件/API 示例子集（154 个独立 API 调用，仅 15 个范围内缺失） | 浏览器 + iOS + `parity:probe` |
-| `custom-tab` | `apps/` · 2 tab 页 | 自定义 tabBar 页级 `tabFrame`、`getTabBar()` 与 tab 切换 | 调试器 + iOS |
+| `demo` | `e2e/` · 14 页 + 12 组件 | P0 内置组件、样式作用域、导航、storage、滚动、WXS、canvas、按钮矩阵、Behavior/observers/relations、styleIsolation、externalClasses、virtualHost | 浏览器 + iOS |
+| `taro3-todo` | `apps/` · 1 页（Taro 3 预构建） | webpackJsonp、外部 WXS、递归模板、循环 usingComponents、Enter 提交与 Redux todos | 浏览器 + iOS |
+| `wechat-demo` | `apps/` · 4 主包页 + 2 分包（125 页） | 微信官方组件/API 示例子集（内置 tabBar、154 个独立 API 调用，仅 15 个范围内缺失） | 浏览器 + iOS + `parity:probe` |
+| `custom-tab` | `e2e/` · 2 tab 页 | 自定义 tabBar 页级 `tabFrame`、`getTabBar()` 与 tab 切换 | 调试器 + iOS |
 | `wechat-parity` | `e2e/` · 5 页 + 3 组件 | 微信 3.17.5 glass-easel 16 检查点 1:1 trace 对拍 + button 44 组样式矩阵 | `parity:wechat:*` |
 | `echarts` | `apps/` · 22 页 | 历史 ECharts 集成参考示例 | 编译 + iOS |
 | `vant` | `apps/` · 13 页 | Vant Weapp dashboard/button/calendar/cascader 等组件库页面 | 调试器 + iOS |
@@ -150,7 +148,7 @@ pnpm test:web           # tiny-web 237 个单元测试
 pnpm test:devtool       # tiny-devtool 38 个单元测试
 pnpm test:website       # tiny-website 16 个解析契约单测
 pnpm tests:check        # fixture 平台 / API 画廊 / parity-demo 检查
-pnpm tests:compile      # 编译 tiny-tests 全部 12 个 WebView fixture
+pnpm tests:compile      # 编译 tiny-tests 全部 11 个 WebView fixture
 pnpm site:build         # 构建并校验文档站点 + 内嵌调试器
 
 # 核心仓专项检查（在 tiny/）

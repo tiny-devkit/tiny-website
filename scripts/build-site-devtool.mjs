@@ -18,7 +18,7 @@ const runtimeDir = path.join(publicDir, 'runtime')
 const require = createRequire(import.meta.url)
 
 const FIXTURE_ROOTS = ['apps', 'e2e']
-const PREFERRED_ORDER = ['demo', 'mini', 'todo', 'wechat-demo', 'echarts']
+const PREFERRED_ORDER = ['demo', 'taro3-todo', 'wechat-demo', 'echarts']
 
 const args = process.argv.slice(2)
 let fixturesRootArg = process.env.TINY_TESTS_DIR || ''

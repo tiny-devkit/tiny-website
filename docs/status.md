@@ -32,12 +32,12 @@ order: 9
 | Skyline 渲染 | :pill[已落地（P0/P1）]{tone="good"} | ADR-0036 Phases 0–4 已完成：`native/skyline-core` + `native/skyline-ffi` 纯 C ABI + 跨端 `renderers/skyline-flutter` 持久 `RenderSkylineBox` 树（二进制 `RenderOp` v1、`ui.ParagraphBuilder` 统一测字、Sliver 滚动、`GestureArena`、单引擎路由栈、Worklet），已接入 iOS `SkylineRenderSurface` 与 Electron 桌面端无头 Embedder；早期 DisplayList JSON / `MethodChannel` 已删除。 |
 | Bridge 协议 | :pill[可用]{tone="good"} | 7 个在用消息域；信封与帧、纯 JS 连接、全局 `__TINY_HOST_BRIDGE__`（`send`/`sendSync`/`onFrame`）、握手、超时、批处理、JSON 校验；Skyline 渲染热路径另走纯 C ABI 二进制 `RenderOp` v1。 |
 | Web 宿主与 SDK | :pill[可用（0.x）]{tone="good"} | `@tiny-devkit/host-web` + `@tiny-devkit/web-sdk`（`tiny-web`）：提供 `mountTinyProgram`、默认 Web 宿主 API、能力清单、内嵌 blob 线程与严格 CSP 静态同源线程（`threads.baseUrl`），已通过 Chromium/Firefox/WebKit `pnpm sdk:web:check`。 |
-| iOS 宿主 | :pill[可用]{tone="good"} | `tiny-ios` 根目录即 `TinyKit` Swift Package（`TinyProgram` / `TinyProgramView`）+ `TinyHost` + `@tiny-devkit/host-ios`：UniFFI Rust HostCore、JSCore service、每页 WKWebView（含同层 `NativeSameLayerHost` 输入）与 Flutter `SkylineRenderSurface`、UserDefaults、Canvas 2D 回放、3 会话 LRU 保活；12 个 WebView fixture 与 `parity-demo` 均已验证，真机签名安装已跑通。 |
+| iOS 宿主 | :pill[可用]{tone="good"} | `tiny-ios` 根目录即 `TinyKit` Swift Package（`TinyProgram` / `TinyProgramView`）+ `TinyHost` + `@tiny-devkit/host-ios`：UniFFI Rust HostCore、JSCore service、每页 WKWebView（含同层 `NativeSameLayerHost` 输入）与 Flutter `SkylineRenderSurface`、UserDefaults、Canvas 2D 回放、3 会话 LRU 保活；11 个 WebView fixture 与 `parity-demo` 均已验证，真机签名安装已跑通。 |
 | 开发者工具 | :pill[Web + 桌面端]{tone="good"} | `tiny-devtool` 提供 `@tiny-devkit/cli`（`tiny build` / `tiny dev`）、Web 调试器（多应用/3 会话保活/Console/Lifecycle/Elements/Reload 快照）与 Electron 混合桌面端调试器（`WebContentsView` + 无头 Flutter Skyline TSFM 共享内存 WebGL 合成 + `DomHighLighter`）。 |
 | 内置组件 | :pill[较完整]{tone="good"} | 共享行为沉淀在 `@tiny-devkit/components-behaviors`；WebView 39 个标签在 `@tiny-devkit/components-web` 全部落地（`parity-demo` 覆盖 30 组原子用例）；Skyline 组件定义与 UA 样式在 `@tiny-devkit/components-skyline`。video/audio/map/web-view 在浏览器侧仍是近似，editor/广告/直播/开放能力等约 20 个平台组件未支持。 |
 | 微信 3.17.5 API | :pill[范围 79.4%]{tone="good"} | 按 `pnpm api:coverage`：微信 3.17.5 全部 499 个 API 中 349 个在范围内，已实现 **277 个（79.4%）**，语义加权 **72.5%**（A 135 / B 113 / C 24 + 5 项宿主扩展）。网络 18/18、缓存 14/14、画布 5/5、文件 4/4、WXML 2/2、Worker 1/1 全部到位；`wechat-demo` 154 个独立调用仅缺 15 个范围内 API。 |
 | 性能与稳定 | :pill[未量化]{tone="warn"} | 启动耗时、首屏、setData 体积、内存与长时运行仍缺少统一基准与 CI 回归门槛。 |
-| 测试与对拍 | :pill[全面覆盖]{tone="good"} | **970 个单元测试**（892 JS/TS + 78 Rust）、**97 个浏览器步骤**、12 个 WebView fixtures + `parity-demo`、微信 3.17.5 16 检查点 1:1 trace 对拍、button 44 组样式矩阵、iOS 模拟器与 Electron Skyline smoke。 |
+| 测试与对拍 | :pill[全面覆盖]{tone="good"} | **970 个单元测试**（892 JS/TS + 78 Rust）、**85 个浏览器步骤**、11 个 WebView fixtures + `parity-demo`、微信 3.17.5 16 检查点 1:1 trace 对拍、button 44 组样式矩阵、iOS 模拟器与 Electron Skyline smoke。 |
 
 ## 现在最影响使用的问题 {#gaps kicker="主要缺口"}
 
@@ -169,7 +169,7 @@ Bridge v1 消息格式、错误处理、tree 域与 Skyline C ABI 边界。
 :::
 
 :::card{tag="测试" title="以实测数据为准"}
-970 个 JS/TS + Rust 单元测试、97 个浏览器步骤、微信 3.17.5 16 检查点 1:1 对拍与多端 Skyline smoke。
+970 个 JS/TS + Rust 单元测试、85 个浏览器步骤、微信 3.17.5 16 检查点 1:1 对拍与多端 Skyline smoke。
 
 [测试与验收 →](#/testing)
 :::
