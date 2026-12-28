@@ -4,6 +4,8 @@ Prerendered architecture site for the Tiny mini-program engine. Page text lives
 in Markdown ([`docs/`](docs/CONTEXT.md)); this package only holds
 the shell, the renderer, and the build steps. Deployed to GitHub Pages.
 
+> **Local development**: `@tiny-devkit/*` packages are not published to public npm. Clone and bootstrap all sibling repositories via [`tiny-devkit/workspace`](https://github.com/tiny-devkit/workspace) (`pnpm bootstrap`) so `@tiny-devkit/compiler` and `@tiny-devkit/cli` resolve locally.
+
 ## Routes
 
 Every route is a real prerendered document (no hash routing), so it can be
