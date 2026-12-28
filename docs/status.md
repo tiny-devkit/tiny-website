@@ -176,5 +176,5 @@ Bridge v1 消息格式、错误处理、tree 域与 Skyline C ABI 边界。
 ::::
 
 :::callout{title="相关仓库"}
-[tiny-devkit 组织](https://github.com/tiny-devkit) · [tiny 核心引擎](https://github.com/tiny-devkit/tiny) · [workspace 元工作区](https://github.com/tiny-devkit/workspace) · [架构决策记录 (ADR)](https://github.com/tiny-devkit/tiny/tree/next/docs/adr)
+[tiny-devkit 组织](https://github.com/tiny-devkit) · [tiny 核心引擎](https://github.com/tiny-devkit/tiny) · [workspace 元工作区](https://github.com/tiny-devkit/workspace) · [架构决策记录 (ADR)](https://github.com/tiny-devkit/tiny/tree/main/docs/adr)
 :::

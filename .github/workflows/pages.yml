@@ -18,7 +18,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      TINY_CORE_REF: next
+      TINY_CORE_REF: main
       TINY_SITE_BASE: /tiny-website/
       TINY_SITE_URL: https://tiny-devkit.github.io/tiny-website/
     steps:
