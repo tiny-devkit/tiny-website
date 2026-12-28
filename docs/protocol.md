@@ -330,7 +330,9 @@ domain 和 method 都是字符串，没有集中式的 schema 注册表；下面
 
 页面快照的每一项是 `{ pageId, path, query, data, savedExitState, exitState }`。`restoreState` 在页面重建后应用数据；如果宿主在 launch 时把保存值放进 `initialExitState`，首屏会在 `onLoad` 就能读到 `this.exitState`，不依赖二次恢复。`savedExitState` 保留最近一次 `onSaveExitState` 的返回值，`exitState` 是本次页面实例启动时加载的值。
 
-`*Sync` API（`getSystemInfoSync`、`getStorageSync` 等）不走这条异步链路：宿主注入的 `__TINY_HOST_BRIDGE__` 实现 `sendSync`，`connection.callSync` 通过 `callSync` 请求 + `reply` 返回（见 [ADR-0016](../adr/0016-pure-js-bridge-host-handle.md)），内核不保存 system/storage 快照。
+`*Sync` API（`getSystemInfoSync`、`getStorageSync` 等）不走这条异步链路：宿主注入的 `__TINY_HOST_BRIDGE__` 实现 `sendSync`，`connection.callSync` 通过 `callSync` 请求 + `reply` 返回（见 [ADR-0016](https://github.com/tiny-devkit/tiny/blob/next/docs/adr/0016-pure-js-bridge-host-handle.md)），内核不保存 system/storage 快照。
+
+Skyline 客户端渲染（iOS 与 Electron 桌面端）除了复用 Bridge v1 处理页面栈、路由、`wx.*` API 与诊断之外，其渲染指令与布局回调单独走 [ADR-0036](https://github.com/tiny-devkit/tiny/blob/next/docs/adr/0036-skyline-render-object-and-ffi.md) 定义的纯 C ABI（`native/skyline-ffi`）与紧凑小端二进制 `RenderOp` v1（魔数 `"TSRO"`），不经由 JSON Bridge 序列化。
 
 ## 宿主如何转发消息 {#relay kicker="转发"}
 
