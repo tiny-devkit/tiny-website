@@ -3,7 +3,7 @@ title: '多仓解耦完成，'
 highlight: '双渲染与生态能力持续补齐'
 eyebrow: '现状'
 lede: >-
-  核心引擎与各端宿主已完成 7 仓库拆分，service 单权威树 + 无模板渲染镜像（ADR-0035）、Rust + Flutter Skyline 渲染管线（ADR-0036）、277 项微信 3.17.5 范围内 API、Web SDK、iOS TinyKit 与 Electron 混合桌面端调试器都已跑通；接下来重点补齐 iOS 原生 API/WebGL、桌面端 GPU 离屏后端、Android Skyline 宿主、视觉回归与性能基线。下面的判断都按当前代码与测试实测给出。
+  核心引擎与各端宿主已完成 7 仓库拆分，service 单权威树 + 无模板渲染镜像（ADR-0035）、Rust + Flutter Skyline 渲染管线（ADR-0036）、277 项范围内微信 API、Web SDK、iOS TinyKit 与 Electron 混合桌面端调试器都已跑通；接下来重点补齐 iOS 原生 API/WebGL、桌面端 GPU 离屏后端、Android Skyline 宿主、视觉回归与性能基线。下面的判断都按当前代码与测试实测给出。
 pills:
   - ['7 仓库解耦', 'good']
   - ['内核零宿主依赖', 'good']
@@ -12,7 +12,7 @@ pills:
   - ['API 范围覆盖 79.4%', 'good']
   - ['Web + iOS + Desktop', 'good']
   - ['性能未量化', 'warn']
-description: 'Tiny 小程序引擎的现状：已跑通的能力、微信 3.17.5 API 覆盖度、ADR-0036 Skyline 进展、宿主缺口、下一步规划与设计约束。'
+description: 'Tiny 小程序引擎的现状：已跑通的能力、微信 API 覆盖度、ADR-0036 Skyline 进展、宿主缺口、下一步规划与设计约束。'
 name: '现状'
 pageTitle: '现状 · Tiny 小程序引擎'
 order: 9
@@ -26,7 +26,7 @@ order: 9
 | --- | --- | --- |
 | 仓库与边界 | :pill[已解耦]{tone="good"} | 按职责拆分为 `tiny-devkit` 组织下 7 个独立仓库（`workspace` / `tiny` / `tiny-web` / `tiny-ios` / `tiny-devtool` / `tiny-tests` / `tiny-website`）；`tiny` 包含 14 个可发布核心包、6 个 Rust crate 与 `renderers/skyline-flutter`，由 `pnpm check:all` 静态守卫。 |
 | 编译核心 | :pill[可用]{tone="good"} | `@tiny-devkit/compiler` 已从 CLI 抽离至核心仓：支持 pages/components/subPackages、`miniprogram_npm`、可配置兼容输入、WXML→ProcGen、WXSS 作用域 + Skyline `.fpcssb` 二进制样式（`@tiny-devkit/skyline-css-wasm`）、分包 `service.<pkg>.js` 与共享 `chunks/`、`preloadRule`、`componentPlaceholder`、`theme.json` 与可选 TS 类型检查；当前仍是全量构建。 |
-| WXS | :pill[可用]{tone="good"} | 编译期 AST 转换、模块表、动态 WXS 绑定（`addWxsBinding`/`removeWxsBinding`）、descriptor、`change:prop` 和 rpx 750；按微信 3.17.5 glass-easel 实测语义，模板表达式 WXS 跑在 service 线程，事件 handler 与 `change:prop` 跑在 render 独立 `wxsRuntime`，两侧模块状态隔离。 |
+| WXS | :pill[可用]{tone="good"} | 编译期 AST 转换、模块表、动态 WXS 绑定（`addWxsBinding`/`removeWxsBinding`）、descriptor、`change:prop` 和 rpx 750；按微信 glass-easel 实测语义，模板表达式 WXS 跑在 service 线程，事件 handler 与 `change:prop` 跑在 render 独立 `wxsRuntime`，两侧模块状态隔离。 |
 | service runtime | :pill[可用]{tone="good"} | App/Page/Component、页面栈、5 个路由 API、14 项页面生命周期、7 项应用生命周期、`setData`、behaviors/observers/relations/generics/definitionFilter/pureDataPattern/traits、ADR-0035 权威树与 `NodeOperationLedger` 增量 `nodeOps`、分包按需加载与独立分包入口；`App()` 注册无副作用，前后台事件归宿主 `event.global`。 |
 | WebView 渲染树 | :pill[可用]{tone="good"} | 宿主无模板 `TreeRenderer`（Web/iOS 复用 `@tiny-devkit/host-web` 的 `createGlassRenderTree`）：消费 `nodeOps` 构建真实内置组件、无模板组件壳、slot 投影、shadow root、样式、布局、DOM、独立 WXS handler runtime、query、measure、IntersectionObserver 与 `inspectTree`。 |
 | Skyline 渲染 | :pill[已落地（P0/P1）]{tone="good"} | ADR-0036 Phases 0–4 已完成：`native/skyline-core` + `native/skyline-ffi` 纯 C ABI + 跨端 `renderers/skyline-flutter` 持久 `RenderSkylineBox` 树（二进制 `RenderOp` v1、`ui.ParagraphBuilder` 统一测字、Sliver 滚动、`GestureArena`、单引擎路由栈、Worklet），已接入 iOS `SkylineRenderSurface` 与 Electron 桌面端无头 Embedder；早期 DisplayList JSON / `MethodChannel` 已删除。 |
@@ -35,9 +35,9 @@ order: 9
 | iOS 宿主 | :pill[可用]{tone="good"} | `tiny-ios` 根目录即 `TinyKit` Swift Package（`TinyProgram` / `TinyProgramView`）+ `TinyHost` + `@tiny-devkit/host-ios`：UniFFI Rust HostCore、JSCore service、每页 WKWebView（含同层 `NativeSameLayerHost` 输入）与 Flutter `SkylineRenderSurface`、UserDefaults、Canvas 2D 回放、3 会话 LRU 保活；11 个 WebView fixture 与 `parity-demo` 均已验证，真机签名安装已跑通。 |
 | 开发者工具 | :pill[Web + 桌面端]{tone="good"} | `tiny-devtool` 提供 `@tiny-devkit/cli`（`tiny build` / `tiny dev`）、Web 调试器（多应用/3 会话保活/Console/Lifecycle/Elements/Reload 快照）与 Electron 混合桌面端调试器（`WebContentsView` + 无头 Flutter Skyline TSFM 共享内存 WebGL 合成 + `DomHighLighter`）。 |
 | 内置组件 | :pill[较完整]{tone="good"} | 共享行为沉淀在 `@tiny-devkit/components-behaviors`；WebView 39 个标签在 `@tiny-devkit/components-web` 全部落地（`parity-demo` 覆盖 30 组原子用例）；Skyline 组件定义与 UA 样式在 `@tiny-devkit/components-skyline`。video/audio/map/web-view 在浏览器侧仍是近似，editor/广告/直播/开放能力等约 20 个平台组件未支持。 |
-| 微信 3.17.5 API | :pill[范围 79.4%]{tone="good"} | 按 `pnpm api:coverage`：微信 3.17.5 全部 499 个 API 中 349 个在范围内，已实现 **277 个（79.4%）**，语义加权 **72.5%**（A 135 / B 113 / C 24 + 5 项宿主扩展）。网络 18/18、缓存 14/14、画布 5/5、文件 4/4、WXML 2/2、Worker 1/1 全部到位；`wechat-demo` 154 个独立调用仅缺 15 个范围内 API。 |
+| 微信 API | :pill[范围 79.4%]{tone="good"} | 按 `pnpm api:coverage`：微信全部 499 个 API 中 349 个在范围内，已实现 **277 个（79.4%）**，语义加权 **72.5%**（A 135 / B 113 / C 24 + 5 项宿主扩展）。网络 18/18、缓存 14/14、画布 5/5、文件 4/4、WXML 2/2、Worker 1/1 全部到位；`wechat-demo` 154 个独立调用仅缺 15 个范围内 API。 |
 | 性能与稳定 | :pill[未量化]{tone="warn"} | 启动耗时、首屏、setData 体积、内存与长时运行仍缺少统一基准与 CI 回归门槛。 |
-| 测试与对拍 | :pill[全面覆盖]{tone="good"} | **970 个单元测试**（892 JS/TS + 78 Rust）、**85 个浏览器步骤**、11 个 WebView fixtures + `parity-demo`、微信 3.17.5 16 检查点 1:1 trace 对拍、button 44 组样式矩阵、iOS 模拟器与 Electron Skyline smoke。 |
+| 测试与对拍 | :pill[全面覆盖]{tone="good"} | **970 个单元测试**（892 JS/TS + 78 Rust）、**85 个浏览器步骤**、11 个 WebView fixtures + `parity-demo`、微信 16 检查点 1:1 trace 对拍、button 44 组样式矩阵、iOS 模拟器与 Electron Skyline smoke。 |
 
 ## 现在最影响使用的问题 {#gaps kicker="主要缺口"}
 
@@ -53,7 +53,7 @@ order: 9
 :::
 
 :::card{tag="API" tone="warn" title="72 个范围内剩余 API 与真实账号体系"}
-微信 3.17.5 范围内还余 72 个 API（主要集中在设备 22、界面 15、路由 14、媒体 10）；支付、开放接口、AI、广告、聊天工具及真实微信登录授权明确在当前宿主能力范围之外，需由接入方按业务通过 `api.handlers` 注入。
+范围内还余 72 个微信 API（主要集中在设备 22、界面 15、路由 14、媒体 10）；支付、开放接口、AI、广告、聊天工具及真实微信登录授权明确在当前宿主能力范围之外，需由接入方按业务通过 `api.handlers` 注入。
 :::
 
 :::card{tag="Skyline" tone="warn" title="Skyline P2 项尚未收尾"}
@@ -87,7 +87,7 @@ generics、definitionFilter、pureDataPattern、trait behaviors、componentPlace
 :::
 
 :::card{tag="P0" title="补齐剩余范围内 API 与近似组件"}
-逐批清零微信 3.17.5 范围内剩余 72 个 API（重点路由/界面/媒体/设备），并提升 video/map/audio/web-view 与表单/焦点语义的还原度。
+逐批清零范围内剩余 72 个微信 API（重点路由/界面/媒体/设备），并提升 video/map/audio/web-view 与表单/焦点语义的还原度。
 :::
 
 :::card{tag="P1" title="Skyline P2：桌面 GPU 后端、Android 宿主与对拍 CI"}
@@ -129,7 +129,7 @@ API 表由宿主组装后传入 `ServiceThreadOptions.apiHost`，canvas 与资�
 :::
 
 :::card{title="验收必须跑真实应用"}
-核心链路要用真实双线程、真实小程序编译产物、微信 3.17.5 1:1 对拍与多端宿主验收，不只靠 mock。
+核心链路要用真实双线程、真实小程序编译产物、微信 1:1 对拍与多端宿主验收，不只靠 mock。
 :::
 ::::
 
@@ -169,7 +169,7 @@ Bridge v1 消息格式、错误处理、tree 域与 Skyline C ABI 边界。
 :::
 
 :::card{tag="测试" title="以实测数据为准"}
-970 个 JS/TS + Rust 单元测试、85 个浏览器步骤、微信 3.17.5 16 检查点 1:1 对拍与多端 Skyline smoke。
+970 个 JS/TS + Rust 单元测试、85 个浏览器步骤、微信 16 检查点 1:1 对拍与多端 Skyline smoke。
 
 [测试与验收 →](#/testing)
 :::

@@ -22,7 +22,7 @@ order: 4
 
 ## 一棵权威树，一侧节点镜像 {#overview kicker="总览"}
 
-按 ADR-0035（对齐微信 3.17.5 WebView + glass-easel），service 线程的 glass-easel 树是用户页面与组件 WXML 的唯一权威树；WebView 侧 render 线程不再加载或求值用户模板，只作为宿主侧的节点镜像承载内置组件、无模板组件壳、slot 投影、样式、布局、手势和独立 WXS handler runtime。两个线程不共享内存，所有 service 可见节点统一使用共享 service 节点 id，通过 `tree.flow` / `tree.patch` 传输的 `nodeOps` 单向增量同步；而在 Skyline 页面中，service 经 `selectBackend` 切换至 Composed 后端，把变更交给 Rust `skyline-core` 与 `renderers/skyline-flutter`（ADR-0036）。
+按 ADR-0035（对齐微信 WebView + glass-easel），service 线程的 glass-easel 树是用户页面与组件 WXML 的唯一权威树；WebView 侧 render 线程不再加载或求值用户模板，只作为宿主侧的节点镜像承载内置组件、无模板组件壳、slot 投影、样式、布局、手势和独立 WXS handler runtime。两个线程不共享内存，所有 service 可见节点统一使用共享 service 节点 id，通过 `tree.flow` / `tree.patch` 传输的 `nodeOps` 单向增量同步；而在 Skyline 页面中，service 经 `selectBackend` 切换至 Composed 后端，把变更交给 Rust `skyline-core` 与 `renderers/skyline-flutter`（ADR-0036）。
 
 ```text
 service thread                              render thread (one root per page)
@@ -140,7 +140,7 @@ service 是“小程序应用”真正运行的地方，由 `bootServiceThread` 
 :::card{tag="service" title="兼容全局与 API"}
 `installMiniProgramGlobals()` 按 runtimeCompatibility 安装配置的 App/Page/Component/Behavior/getApp/getCurrentPages，以及 API namespace 和 aliases。
 
-`canIUse()` 以注入的 `wx.*` 表、内置组件清单和能力声明为准（不看 `SDKVersion`）；未知 `wx.*` 名称读出 `undefined`（`typeof`/`in` 一致，首次访问仍报 `UNSUPPORTED_API`）。所有宿主统一报 `SDKVersion: "3.17.5"`。
+`canIUse()` 以注入的 `wx.*` 表、内置组件清单和能力声明为准（不看 `SDKVersion`）；未知 `wx.*` 名称读出 `undefined`（`typeof`/`in` 一致，首次访问仍报 `UNSUPPORTED_API`）。所有宿主统一上报对标基础库版本的 `SDKVersion`。
 :::
 
 :::card{tag="render" title="Tiny 内部命名"}
@@ -273,7 +273,7 @@ button、input、scroll-view、swiper、canvas 等内置组件把原生字段归
 
 微信官方的 WXS 是运行在视图层的脚本语言，支持模块、受限 globals、`getRegExp` / `getDate`、事件处理和 `change:prop`。参考：[WXS 概述](https://developers.weixin.qq.com/miniprogram/dev/framework/view/wxs/)、[WXS 事件](https://developers.weixin.qq.com/miniprogram/dev/framework/view/wxs/06event.html)、[WXS 观察](https://developers.weixin.qq.com/miniprogram/dev/framework/view/wxs/08observation.html)。
 
-按 ADR-0035 与真实微信 3.17.5 WebView + glass-easel 实测语义，WXS 分为两侧运行：模板表达式随 WXML 在 **service** 线程求值（线程共享模块状态），而事件 handler 与 `change:prop` 仍在 **render** 线程独立的 `wxsRuntime` 上直接本地执行（零跨线程往返）。首屏 `tree.flow` 携带 `wxsModules` 表下发到 render，节点绑定通过 `nodeOps` 的 `addWxsBinding` / `removeWxsBinding` 动态同步：
+按 ADR-0035 与真实微信 WebView + glass-easel 实测语义，WXS 分为两侧运行：模板表达式随 WXML 在 **service** 线程求值（线程共享模块状态），而事件 handler 与 `change:prop` 仍在 **render** 线程独立的 `wxsRuntime` 上直接本地执行（零跨线程往返）。首屏 `tree.flow` 携带 `wxsModules` 表下发到 render，节点绑定通过 `nodeOps` 的 `addWxsBinding` / `removeWxsBinding` 动态同步：
 
 | 用途 | 执行侧 | 说明 |
 | --- | --- | --- |
@@ -283,9 +283,9 @@ button、input、scroll-view、swiper、canvas 等内置组件把原生字段归
 | 自定义组件事件 | render | service 的 `triggerEvent` 已跑完 JS listener 后转发 `tree.customEvent`；只有页面上存在该事件的 WXS binding 才转发 |
 | `change:prop`（内置组件） | render | 节点 props 变化驱动，旧值 / 新值 / ownerInstance / instance |
 | `change:prop`（自定义组件） | render | 组件 `props` + `componentData` 变化驱动（编译器产出 `wx-tiny-wxs-props` 属性） |
-| WXS module state | 两侧分离 | service 侧模板表达式共享线程级模块表（对齐真实 3.17.5 glass-easel 实测）；render 侧每页维护独立 `wxsRuntime` 模块表，事件 handler 的模块变量不会回流到 service 模板表达式 |
+| WXS module state | 两侧分离 | service 侧模板表达式共享线程级模块表（对齐真实微信 glass-easel 实测）；render 侧每页维护独立 `wxsRuntime` 模块表，事件 handler 的模块变量不会回流到 service 模板表达式 |
 
-render 侧 `ComponentDescriptor` 已覆盖 `selectComponent`、`getDataset`、`getState`、`setStyle`、class 方法、`getComputedStyle`、`getBoundingClientRect`、timers / RAF、`callMethod`、`triggerEvent`；service 侧 descriptor 覆盖 `selectComponent`、`getDataset`、`setStyle`、`callMethod`、`triggerEvent`，只用于承接 render WXS handler 的 `callMethod` / `triggerEvent` effect。微信 3.17.5 的 WXS descriptor 不包含 `getData()`，WXS 通过 `getDataset()` 或事件的 `target` / `currentTarget` 读取渲染数据。
+render 侧 `ComponentDescriptor` 已覆盖 `selectComponent`、`getDataset`、`getState`、`setStyle`、class 方法、`getComputedStyle`、`getBoundingClientRect`、timers / RAF、`callMethod`、`triggerEvent`；service 侧 descriptor 覆盖 `selectComponent`、`getDataset`、`setStyle`、`callMethod`、`triggerEvent`，只用于承接 render WXS handler 的 `callMethod` / `triggerEvent` effect。微信的 WXS descriptor 不包含 `getData()`，WXS 通过 `getDataset()` 或事件的 `target` / `currentTarget` 读取渲染数据。
 
 当前明确的限制：
 
@@ -408,7 +408,7 @@ Skyline 内置组件定义、默认 UA 样式（对齐 `WASkylineStyle.css`）�
 | 组件组 | 当前支持 | 实现方式 |
 | --- | --- | --- |
 | view / text / label / image / icon | hover、inline、selectable、decode、space、aria；label for；图片 13 种 mode | WebView 真实 `tiny-*` 宿主 + slot；Skyline 对应 `RenderSkylineBox` / `RenderSkylineText` / `RenderSkylineImage` |
-| button | type/size/plain/loading/disabled、formType、openType 事件映射、hover 时序 | WebView 与 Skyline 各自实现（已按微信 3.17.5 对齐 44 组状态样式） |
+| button | type/size/plain/loading/disabled、formType、openType 事件映射、hover 时序 | WebView 与 Skyline 各自实现（已按微信对齐 44 组状态样式） |
 | input / textarea / picker | value、focus、confirm、selection、composition；picker 列和值 | WebView DOM / iOS 同层 `NativeSameLayerHost` / Skyline `EditableText` |
 | checkbox / radio / switch / slider | checked/disabled/value/color；change/checkboxstate；group change | 共享 `group`/`item` behavior + 渲染器原生样式 |
 | scroll-view / swiper | scrollX/Y、scrollTop/Left、refresher、drag/scroll；swiper change/transition | WebView CSS overflow + 监听；Skyline Flutter Sliver / `GestureArena` |
@@ -487,7 +487,7 @@ service 权威树与无模板渲染镜像已经接管全部默认宿主，但下
 
 ::::cards
 :::card{tag="API" tone="good" title="277 / 349 范围内 API 已接入"}
-按 `pnpm api:coverage`（微信 3.17.5 范围）：349 个范围内 API 已实现 277 个（79.4%，语义加权 72.5%），覆盖网络、缓存、文件、Worker、Canvas、WXML、界面、媒体、位置与常用设备 API；支付、开放接口、广告、AI 与真实微信账号授权不在当前目标范围。
+按 `pnpm api:coverage`（微信 API 范围）：349 个范围内 API 已实现 277 个（79.4%，语义加权 72.5%），覆盖网络、缓存、文件、Worker、Canvas、WXML、界面、媒体、位置与常用设备 API；支付、开放接口、广告、AI 与真实微信账号授权不在当前目标范围。
 :::
 
 :::card{tag="组件" tone="warn" title="chaining 和平台组件仍有缺口"}

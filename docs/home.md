@@ -189,8 +189,8 @@ todos、add-todo、组件语义页、ECharts 柱状图、子包页面、组件�
 Taro 3 预构建产物（webpackJsonp、外部 WXS、递归模板、Enter 提交）与 weapp-vite / Wevu 产物编译及 iOS smoke。
 :::
 
-:::card{title="微信 3.17.5 1:1 对拍"}
-`wechat-parity` 16 个检查点与真实微信 3.17.5 glass-easel 逐字对拍，另含 button 44 组样式矩阵与 `parity-demo` 双渲染基准。
+:::card{title="微信 1:1 对拍"}
+`wechat-parity` 16 个检查点与真实微信 glass-easel 逐字对拍，另含 button 44 组样式矩阵与 `parity-demo` 双渲染基准。
 :::
 
 :::card{title="组件语义与样式隔离"}
@@ -198,7 +198,7 @@ Behavior 合并、observers、relations、generics、definitionFilter、pureData
 :::
 
 :::card{title="API 覆盖与画廊"}
-微信 3.17.5 范围内 349 个 API 已实现 277 个（79.4%，语义加权 72.5%）；`api-probe` 14 页 200+ 用例覆盖 Web 与 iOS。
+范围内 349 个微信 API 已实现 277 个（79.4%，语义加权 72.5%）；`api-probe` 14 页 200+ 用例覆盖 Web 与 iOS。
 :::
 
 :::card{title="纯核与分层静态守卫"}
@@ -245,7 +245,7 @@ pnpm site:build
 
 :::::stack
 ::::card{tag="当前状态" title="多仓拆分完成，WebView 与 Skyline 双链路就位"}
-纯核心引擎、Web SDK、iOS `TinyKit`、Web/Electron 桌面端 DevTools、验收套件与文档站点均已独立成仓；WebView 3.17.5 对拍、277 项范围内 API 与 ADR-0036 Skyline 渲染管线均已跑通。
+纯核心引擎、Web SDK、iOS `TinyKit`、Web/Electron 桌面端 DevTools、验收套件与文档站点均已独立成仓；WebView 1:1 对拍、277 项范围内 API 与 ADR-0036 Skyline 渲染管线均已跑通。
 
 :::pill-row
 :pill[7 仓库解耦]{tone="good"} :pill[内核零宿主依赖]{tone="good"} :pill[ADR-0035 权威树]{tone="good"} :pill[ADR-0036 Skyline]{tone="good"} :pill[API 79.4%]{tone="good"} :pill[性能未量化]{tone="warn"}

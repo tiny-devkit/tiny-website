@@ -84,7 +84,7 @@ canvas 和 `resolveAssetUrl` 只进入 `@tiny-devkit/api` 的 context；同步�
 | compiler | 扫描源码、编译 WXML/WXSS/Skyline `.fpcssb`、转译脚本、打包分包与 service、生成 manifest 和诊断 | 页面生命周期、路由、wx API、dev server、DOM | `tiny/packages/compiler`（由 `tiny-devtool/cli` 封装 CLI） |
 | manifest | 定义产物类型、schemaVersion 和固定内部引擎命名（`TINY_ENGINE_NAMING`） | 具体实现 | `tiny/packages/manifest` |
 | runtime | App/Page/Component 语义、页面栈、setData、observer、relations、权威 glass-easel 逻辑树、节点操作流（`nodeOps`）、tree 协议与 `glass-easel` 唯一重导出 | 真实 DOM、宿主内置组件实现、宿主 API、界面 | `tiny/packages/runtime` |
-| api | WeChat 3.17.5 兼容 `wx.*` API 表、`GlobalEventHub` 与宿主契约（`ApiContext` / `HostApiHandlers`） | 宿主平台实现、runtime 内核状态 | `tiny/packages/api` |
+| api | 微信兼容 `wx.*` API 表、`GlobalEventHub` 与宿主契约（`ApiContext` / `HostApiHandlers`） | 宿主平台实现、runtime 内核状态 | `tiny/packages/api` |
 | bridge | 消息信封和帧、transport、调用与回复、同步调用、批处理、超时和 JSON 校验 | wx API 语义、渲染指令、页面状态 | `tiny/packages/bridge` |
 | components | 共享 behaviors、WebView DOM 内置组件、Skyline 内置组件定义与 UA 样式 | 线程启动、宿主路由与 API 实现 | `tiny/components/{behaviors,web,skyline}` |
 | native & renderers | Rust HostCore（WASM/UniFFI）、Rust Skyline Core + 纯 C ABI、跨端 Flutter Skyline 渲染层 | 平台外壳与具体应用 UI | `tiny/native/*` · `tiny/renderers/skyline-flutter` |
@@ -96,7 +96,7 @@ canvas 和 `resolveAssetUrl` 只进入 `@tiny-devkit/api` 的 context；同步�
 
 ## 一棵权威树，一侧节点镜像 {#split-tree kicker="主从双树"}
 
-这是 WebView 路径的核心设计（ADR-0035，对齐微信 3.17.5 WebView + glass-easel）。service 不创建 DOM，render 不执行小程序逻辑也不加载用户模板。用户页面和组件的 WXML 只在 service 侧求值一次；service 通过 backend ledger 记录每个页面的节点操作流（`nodeOps`），经 `tree.flow` / `tree.patch` 驱动 render 侧节点镜像。两侧共享 service 节点 id。
+这是 WebView 路径的核心设计（ADR-0035，对齐微信 WebView + glass-easel）。service 不创建 DOM，render 不执行小程序逻辑也不加载用户模板。用户页面和组件的 WXML 只在 service 侧求值一次；service 通过 backend ledger 记录每个页面的节点操作流（`nodeOps`），经 `tree.flow` / `tree.patch` 驱动 render 侧节点镜像。两侧共享 service 节点 id。
 
 | 层 | 在哪里 | 拥有 | 不负责 |
 | --- | --- | --- | --- |
@@ -124,7 +124,7 @@ canvas 和 `resolveAssetUrl` 只进入 `@tiny-devkit/api` 的 context；同步�
 
 ## Skyline 客户端渲染架构 {#skyline kicker="ADR-0036"}
 
-面向原生客户端（iOS 与 Electron 桌面端，未来可扩展 Android），Tiny 在 ADR-0036 中落地了与微信 3.17.5 Skyline 同构的五层管线，且无需 fork 上游 Flutter Engine：
+面向原生客户端（iOS 与 Electron 桌面端，未来可扩展 Android），Tiny 在 ADR-0036 中落地了与微信 Skyline 同构的五层管线，且无需 fork 上游 Flutter Engine：
 
 ```text
   service (glass-easel Composed + @tiny-devkit/components-skyline)
@@ -157,7 +157,7 @@ glass-easel 不是完整的小程序 SDK。它负责组件、模板、数据绑�
 | Behaviors / observers / relations / selectComponent | Tiny runtime | component-definition 归一化 + ComponentTree + glass-easel relation builder |
 | App 生命周期、页面栈、路由、onLoad/onShow/onReady | Tiny runtime | `packages/runtime/src/service/boot.ts` |
 | 兼容输入配置、内部 Tiny 命名 | Tiny manifest + runtime | `tiny.config.json` → `compatibility` / `runtimeCompatibility`；内部名来自 `TINY_ENGINE_NAMING` |
-| wx API、storage、system info、animation | Tiny runtime + `@tiny-devkit/api` + host | 内核只安装宿主注入的 API 表；标准微信 3.17.5 兼容集在 `@tiny-devkit/api`，设备信息由 extensions 叠加 |
+| wx API、storage、system info、animation | Tiny runtime + `@tiny-devkit/api` + host | 内核只安装宿主注入的 API 表；标准微信兼容集在 `@tiny-devkit/api`，设备信息由 extensions 叠加 |
 | canvas、资源 URL、DOM / Flutter 节点 | 宿主 | canvas handoff / resolveAssetUrl / `TreeRenderer` / `SkylineRenderSurface` |
 | 跨线程模板更新、事件、页面切换 | Tiny runtime + bridge + host | `tree.flow` / `tree.patch` / `tree.event` / `page.navigateTo` |
 | 元素树检查、生命周期控制、诊断投影 | Tiny runtime + `tiny-devtool` | `DevtoolRuntimeClient` / `DesktopHybridRuntimePort` + 渲染树 `inspectTree` |
@@ -176,7 +176,7 @@ glass-easel 不是完整的小程序 SDK。它负责组件、模板、数据绑�
 | `@tiny-devkit/css-units` | `tiny` | 无 | 编译器和 WXS 共用的 rpx→vw 转换 |
 | `@tiny-devkit/wxs-runtime` | `tiny` | 无 | WXS 模块加载、transform 和值语义内核 |
 | `@tiny-devkit/bridge` | `tiny` | 无 | 协议、transport、同步调用、批处理和错误 |
-| `@tiny-devkit/api` | `tiny` | bridge · manifest | 微信 3.17.5 兼容 `wx.*` 表、`GlobalEventHub` 与宿主契约（不导入 runtime） |
+| `@tiny-devkit/api` | `tiny` | bridge · manifest | 微信兼容 `wx.*` 表、`GlobalEventHub` 与宿主契约（不导入 runtime） |
 | `@tiny-devkit/template-compiler` | `tiny` | manifest · acorn · magic-string | WXML → ProcGen / WXS transform |
 | `@tiny-devkit/stylesheet-compiler` | `tiny` | manifest · css-units · postcss | WXSS → 普通/低优先级 CSS |
 | `@tiny-devkit/skyline-css-wasm` | `tiny` | Rust `skyline-core` · wasm-bindgen | 编译期 `.fpcssb` 二进制样式编译器的 WASM 封装 |

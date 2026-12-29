@@ -3,13 +3,13 @@ title: '用真实小程序验收，'
 highlight: '不只跑单元测试'
 eyebrow: '测试与验收'
 lede: >-
-  Tiny 的验收体系按多仓库边界分层：核心仓 `tiny` 跑四重静态架构守卫、601 个 JS/TS 单测与 78 个 Rust 单测；各宿主仓跑自己的单测与端到端 smoke（严格 CSP Web SDK、`tiny dev`、Electron Skyline、iOS 模拟器）；`tiny-tests` 则编译 11 个真实 WebView 小程序与 `parity-demo` 双渲染基准，在 Chromium 中执行 85 个真实交互步骤并与微信 3.17.5 对拍。
+  Tiny 的验收体系按多仓库边界分层：核心仓 `tiny` 跑四重静态架构守卫、601 个 JS/TS 单测与 78 个 Rust 单测；各宿主仓跑自己的单测与端到端 smoke（严格 CSP Web SDK、`tiny dev`、Electron Skyline、iOS 模拟器）；`tiny-tests` 则编译 11 个真实 WebView 小程序与 `parity-demo` 双渲染基准，在 Chromium 中执行 85 个真实交互步骤并与微信开发者工具对拍。
 stats:
   - ['970', '单元测试（JS+Rust）']
   - ['85', '浏览器步骤']
   - ['12', '测试小程序']
   - ['4', '静态架构守卫']
-description: '小程序引擎的测试与验收体系：四重静态守卫、970 个 JS/TS 与 Rust 单元测试、85 个浏览器步骤、11 个 WebView fixture + parity-demo、微信 3.17.5 对拍与 iOS/Desktop Skyline 验收。'
+description: '小程序引擎的测试与验收体系：四重静态守卫、970 个 JS/TS 与 Rust 单元测试、85 个浏览器步骤、11 个 WebView fixture + parity-demo、微信对拍与 iOS/Desktop Skyline 验收。'
 name: '测试'
 pageTitle: '测试与验收 · Tiny 小程序引擎'
 order: 8
@@ -74,8 +74,8 @@ Playwright 失败时会保存截图，并输出 `currentStep`、页面错误和 
 | `tiny` · `@tiny-devkit/template-compiler` | 49 | WXS transform、模块表、动态事件、`change:prop`、`mut-bind`、import/include、ProcGen 签名与 stringify |
 | `tiny` · `@tiny-devkit/stylesheet-compiler` | 36 | class/tag 前缀、rpx/calc、`@import`、`@layer`、`:host` 低优先级、`hostAttribute` 与 keyframes |
 | `tiny` · `@tiny-devkit/compiler` | 35 | manifest 全产物、兼容输入、TS/typecheck、分包与 `chunks/`、npm 构建、Workers 与 Skyline `.fpcssb` bincode |
-| `tiny` · `@tiny-devkit/runtime` | 210 | 全局安装、权威逻辑树、`NodeOperationLedger`、负载预算（2000 行单行更新 < 200B）、3.17.5 host 优先 `ready`、共享节点 id、behaviors/observers/relations/generics/traits/externalClasses、路由与生命周期、WXS 与动画 |
-| `tiny` · `@tiny-devkit/api` | 192 | 微信 3.17.5 API 表：storage、request、导航与 EventChannel、fs、媒体/音频/视频、Worker、Worklet、`canIUse` 三类 schema、`GlobalEventHub` 与 canvas |
+| `tiny` · `@tiny-devkit/runtime` | 210 | 全局安装、权威逻辑树、`NodeOperationLedger`、负载预算（2000 行单行更新 < 200B）、host 优先 `ready`、共享节点 id、behaviors/observers/relations/generics/traits/externalClasses、路由与生命周期、WXS 与动画 |
+| `tiny` · `@tiny-devkit/api` | 192 | 微信 API 表：storage、request、导航与 EventChannel、fs、媒体/音频/视频、Worker、Worklet、`canIUse` 三类 schema、`GlobalEventHub` 与 canvas |
 | `tiny` · `@tiny-devkit/components-web` | 38 | 39 个内置组件 batches、共享 behaviors、默认样式与 `canIUse` 属性清单防漂移守卫 |
 | `tiny` · `@tiny-devkit/components-skyline` | 3 | Skyline 内置组件定义、状态类与默认 UA 样式 |
 | `tiny` · Rust workspace（`native/Cargo.toml`） | 78 | `host-core` 状态机与 golden 帧、`skyline-core` 样式/布局/动画/Worklet/`RenderOp` v1 与 `skyline-ffi` |
@@ -112,7 +112,7 @@ TINY_CORE_DIR=../tiny TINY_TESTS_DIR=../tiny-tests pnpm desktop:skyline:smoke
 
 `tiny-tests` 包含 11 个 WebView 验收小程序（`apps/` 7 个社区/官方示例 + `e2e/` 4 个自建验收工程）以及 1 个双渲染基准工程 `parity-demo/`。
 
-11 个 WebView fixture 的 `app.json` 均强制声明 `renderer: "webview"`、`componentFramework: "glass-easel"` 和 `glassEaselWebview: true`，`project.config.json` 统一使用基础库 `3.17.5` 与 `setting.useGlassEaselForWxml: true`，由 `pnpm check:fixture-platform` 静态守卫。
+11 个 WebView fixture 的 `app.json` 均强制声明 `renderer: "webview"`、`componentFramework: "glass-easel"` 和 `glassEaselWebview: true`，`project.config.json` 统一对齐基准基础库版本与 `setting.useGlassEaselForWxml: true`，由 `pnpm check:fixture-platform` 静态守卫。
 
 | Fixture | 位置与形态 | 覆盖内容 | 验收入口 |
 | --- | --- | --- | --- |
@@ -120,7 +120,7 @@ TINY_CORE_DIR=../tiny TINY_TESTS_DIR=../tiny-tests pnpm desktop:skyline:smoke
 | `taro3-todo` | `apps/` · 1 页（Taro 3 预构建） | webpackJsonp、外部 WXS、递归模板、循环 usingComponents、Enter 提交与 Redux todos | 浏览器 + iOS |
 | `wechat-demo` | `apps/` · 4 主包页 + 2 分包（125 页） | 微信官方组件/API 示例子集（内置 tabBar、154 个独立 API 调用，仅 15 个范围内缺失） | 浏览器 + iOS + `parity:probe` |
 | `custom-tab` | `e2e/` · 2 tab 页 | 自定义 tabBar 页级 `tabFrame`、`getTabBar()` 与 tab 切换 | 调试器 + iOS |
-| `wechat-parity` | `e2e/` · 5 页 + 3 组件 | 微信 3.17.5 glass-easel 16 检查点 1:1 trace 对拍 + button 44 组样式矩阵 | `parity:wechat:*` |
+| `wechat-parity` | `e2e/` · 5 页 + 3 组件 | 微信 glass-easel 16 检查点 1:1 trace 对拍 + button 44 组样式矩阵 | `parity:wechat:*` |
 | `echarts` | `apps/` · 22 页 | 历史 ECharts 集成参考示例 | 编译 + iOS |
 | `vant` | `apps/` · 13 页 | Vant Weapp dashboard/button/calendar/cascader 等组件库页面 | 调试器 + iOS |
 | `weui` | `apps/` · 54 页 | WeUI 表单/按钮与示例页 | 调试器 + iOS |
@@ -129,11 +129,11 @@ TINY_CORE_DIR=../tiny TINY_TESTS_DIR=../tiny-tests pnpm desktop:skyline:smoke
 | `weapp-vite-native` | `apps/` · 2 页 | weapp-vite 原生模板产物（rolldown CJS chunk） | 编译 + iOS |
 | `parity-demo` | `parity-demo/` · 30 组原子用例 | 覆盖全部 39 个内置组件标签的 WebView + Skyline 双渲染对拍基准（由 `pnpm check:parity-demo` 校验） | `check:parity-demo` + iOS + Desktop Skyline |
 
-## 微信 3.17.5 1:1 对拍与 API 覆盖度 {#parity kicker="对拍基准"}
+## 微信 1:1 对拍与 API 覆盖度 {#parity kicker="对拍基准"}
 
-- **行为 1:1 对拍（`pnpm parity:wechat:compare`）**：在真实微信开发者工具（基础库 `3.17.5`、`glassEaselWebview: true`、`useGlassEaselForWxml: true`）与 Tiny 测试宿主间对拍 16 个检查点（A 首屏、双组件 property 更新、WXS 事件、B 导航、返回 A、reLaunch、模板与 slot 子组件创建/销毁、keyed `wx:for` 重排 `moved`、host → shadow → light `ready` 顺序及 relation 回调），默认路径 16/16 逐字一致。
+- **行为 1:1 对拍（`pnpm parity:wechat:compare`）**：在真实微信开发者工具（`glassEaselWebview: true`、`useGlassEaselForWxml: true`）与 Tiny 测试宿主间对拍 16 个检查点（A 首屏、双组件 property 更新、WXS 事件、B 导航、返回 A、reLaunch、模板与 slot 子组件创建/销毁、keyed `wx:for` 重排 `moved`、host → shadow → light `ready` 顺序及 relation 回调），默认路径 16/16 逐字一致。
 - **样式矩阵对拍（`pnpm parity:wechat:button`）**：对比微信模拟器与 Tiny 渲染帧在 button 44 种 `type/plain/disabled/mini/loading/hover` 组合下的 `getComputedStyle`。
-- **API 覆盖度报告（`pnpm --dir tiny api:coverage`）**：统计微信 3.17.5 全部 499 个 API（排除 150 个支付/开放接口/AI/广告/聊天工具等，范围内 349 个）：当前已实现 **277 个（79.4%）**，语义加权覆盖 **72.5%**（A 级 135 / B 级 113 / C 级 24 + 5 项宿主扩展）。
+- **API 覆盖度报告（`pnpm --dir tiny api:coverage`）**：统计微信全部 499 个 API（排除 150 个支付/开放接口/AI/广告/聊天工具等，范围内 349 个）：当前已实现 **277 个（79.4%）**，语义加权覆盖 **72.5%**（A 级 135 / B 级 113 / C 级 24 + 5 项宿主扩展）。
 
 ## 常用命令 {#commands kicker="命令与环境变量"}
 
@@ -154,7 +154,7 @@ pnpm site:build         # 构建并校验文档站点 + 内嵌调试器
 # 核心仓专项检查（在 tiny/）
 pnpm check:all          # 4 项静态边界/纯度/分层守卫
 pnpm host-core:test     # 78 个 Rust workspace 单元测试
-pnpm api:coverage       # 微信 3.17.5 API 覆盖度统计
+pnpm api:coverage       # 微信 API 覆盖度统计
 
 # 端到端浏览器验收（在 tiny-tests/ 与 tiny-web/）
 pnpm --dir tiny-tests accept:browser
