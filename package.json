@@ -1,6 +1,6 @@
 {
   "name": "@tiny-devkit/website",
-  "version": "0.1.0",
+  "version": "0.0.1",
   "private": true,
   "type": "module",
   "description": "Tiny mini-program engine documentation site and online playground",
@@ -19,8 +19,8 @@
     "react-dom": "^17.0.2"
   },
   "devDependencies": {
-    "@tiny-devkit/cli": "^0.1.0",
-    "@tiny-devkit/compiler": "^0.1.0",
+    "@tiny-devkit/cli": "^0.0.1",
+    "@tiny-devkit/compiler": "^0.0.1",
     "remark-directive": "^4.0.0",
     "remark-gfm": "^4.0.1",
     "remark-parse": "^11.0.0",
