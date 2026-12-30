@@ -28,11 +28,14 @@ const CONTAINERS = new Set([
   'sequence',
   'flow',
   'embed',
+  'tabs',
+  'tab',
+  'showcase',
 ])
 
 const BUTTON_VARIANTS = new Set(['primary', 'ghost'])
 
-const CARDS_LAYOUTS = new Set(['three'])
+const CARDS_LAYOUTS = new Set(['three', 'four'])
 
 const BLOCK_NODES = new Set([
   'paragraph',
@@ -236,7 +239,40 @@ function parseContainer(node, state) {
     }
     case 'card':
       if (children.length === 0) fail(state.file, line, ':::card 不能为空')
-      return { type: 'card', tag: attrs.tag, title: attrs.title, tone, children }
+      return {
+        type: 'card',
+        tag: attrs.tag,
+        title: attrs.title,
+        href: attrs.href,
+        cta: attrs.cta,
+        tone,
+        children,
+      }
+    case 'tabs': {
+      if (children.length === 0 || children.some((child) => child.type !== 'tab')) {
+        fail(state.file, line, ':::tabs 里必须且只能放 :::tab')
+      }
+      return { type: 'tabs', children }
+    }
+    case 'tab':
+      if (!attrs.label) fail(state.file, line, ':::tab 缺少 label')
+      if (children.length === 0) fail(state.file, line, ':::tab 不能为空')
+      return {
+        type: 'tab',
+        label: attrs.label,
+        badge: attrs.badge,
+        children,
+      }
+    case 'showcase':
+      if (children.length === 0) fail(state.file, line, ':::showcase 不能为空')
+      return {
+        type: 'showcase',
+        badge: attrs.badge,
+        title: attrs.title,
+        cta: attrs.cta,
+        href: attrs.href,
+        children,
+      }
     case 'split':
     case 'stack':
     case 'group':

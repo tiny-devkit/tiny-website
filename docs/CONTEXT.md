@@ -70,7 +70,9 @@ pages without anchors.
 | 围栏代码块 | 带复制按钮的代码块 |
 | `- 列表` | 无序列表 |
 | `:::callout{title="…" tone="warn"}` | 提示框 |
-| `:::cards` + `:::card{tag="01" title="…"}` | 卡片网格（`{layout="three"}` 为三列） |
+| `:::cards` + `:::card{tag="01" title="…" href="…" cta="…"}` | 卡片网格（`{layout="three"}` / `{layout="four"}`；带 `href` 时整卡可点击） |
+| `:::tabs` + `:::tab{label="…" badge="…"}` | 交互式标签页切换（适合多端接入代码对比） |
+| `:::showcase{badge="…" title="…" cta="…" href="…"}` | 高亮体验展示区容器 |
 | `:::split` / `:::stack` | 两栏 / 竖排容器 |
 | `:::group` | 无样式分组（只用于分栏里包住多个块） |
 | `:::actions` | 按钮行（内含 `:button`） |

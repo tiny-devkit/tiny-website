@@ -3,13 +3,13 @@ title: '跨线程通信：'
 highlight: '消息格式、握手和错误处理'
 eyebrow: 'Bridge 协议'
 lede: >-
-  packages/bridge 不关心 wx API、页面栈，也不碰 glass-easel。它只负责消息信封校验、帧传输、调用关联、事件批处理、超时和 JSON 可序列化检查。职责足够窄，浏览器、测试和未来的原生宿主才能共用一套协议。
+  `packages/bridge` 不关心 wx API、页面栈，也不碰 glass-easel。它只负责消息信封校验、帧传输（含可选零拷贝二进制 `attachments` 与轻量 `TraceContext`）、调用关联、事件批处理、超时和 JSON 可序列化检查。职责足够窄，Web、iOS、Android、桌面端与测试宿主才能共用一套协议。
 stats:
   - ['1', '协议版本']
-  - ['4', '消息类型']
-  - ['7', '在用消息域']
+  - ['5', '消息类型']
+  - ['8', '在用消息域']
   - ['30s', '默认调用超时']
-description: 'Bridge 协议：消息信封、握手、传输、批处理、错误处理和完整消息列表，是内核与宿主之间的唯一边界。'
+description: 'Bridge 协议：消息信封、零拷贝二进制附件（TSNO v1）、TraceContext、握手、传输、批处理、错误处理和完整消息列表，是内核与宿主之间的唯一边界。'
 name: '协议'
 pageTitle: 'Bridge 协议 · Tiny 小程序引擎'
 order: 5
@@ -21,22 +21,21 @@ order: 5
 
 ::::split
 :::card{title="Bridge 负责"}
-- 版本化的消息信封和帧结构
+- 版本化的消息信封、帧结构与可选零拷贝二进制 `attachments`（`Uint8Array[]`）
+- 可选轻量 `TraceContext`（追踪关闭时零开销省略）
 - 通信句柄：帧发送/接收 + 必需的同步帧交换；宿主通过 `globalThis.__TINY_HOST_BRIDGE__` 注入，MessagePort、直接对象桥或原生实现都由宿主胶水决定
-- call、control、event 三种发送方式
-- replyTo 关联、等待中的调用和超时
+- call、control、event、callSync 发送与 replyTo 关联/超时
 - 按来源和 pageId 批处理事件
-- JSON 可序列化校验
-- 结构化的 ProtocolError
+- 信封 JSON 可序列化校验与结构化 ProtocolError
 :::
 
 :::card{title="Bridge 不负责" tone="violet"}
 - wx API 的参数和返回值语义
 - 页面栈、路由和生命周期顺序
-- glass-easel 的渲染指令
+- glass-easel 的渲染指令与 `TSNO` 内部编解码
 - 权限、鉴权和加密
 - 重试、幂等和消息持久化
-- 二进制或流式传输
+- 长连接流式协议或媒体流
 :::
 ::::
 
@@ -51,13 +50,14 @@ order: 5
   messageId: "msg-m...-1-a1b2c3d4",
   kind: "call" | "reply" | "event" | "control" | "callSync",
   domain: "runtime" | "page" | "tree" | "api"
-        | "diagnostic" | "canvas" | "query",
+        | "diagnostic" | "canvas" | "query" | "event" | "component",
   method: "navigate.to",
   source: "host" | "service" | "render",
   target: "host" | "service" | "render",
   payload: { ... },
   pageId?: "page-1",
   replyTo?: "msg-...",
+  trace?: { traceId: 1, spanId: 12, parentSpanId: 4, tsUs: 102400 },
   timestamp: 1710000000000
 }
 ```
@@ -123,12 +123,13 @@ export interface Transport {
 export type TransportFrame = {
   protocolVersion: 1
   messages: ProtocolMessage[]   // 至少一条
+  attachments?: Uint8Array[]    // 可选零拷贝二进制附件（如 TSNO v1 nodeOps）
 }
 ```
 
 | 实现 | 用途 | 行为 |
 | --- | --- | --- |
-| `createMessagePortTransport(port, { sendSync })` | `@tiny-devkit/host-web` 浏览器胶水 | 通过 postMessage 发帧，校验入站帧；宿主把句柄注入 `__TINY_HOST_BRIDGE__` |
+| `createMessagePortTransport(port, { sendSync })` | `@tiny-devkit/host-web` 浏览器胶水 | 通过 `postMessage(frame, transferList)` 零拷贝转移二进制附件底层 `ArrayBuffer`，校验入站帧；宿主把句柄注入 `__TINY_HOST_BRIDGE__` |
 | `createInMemoryTransportPair()` | runtime 单测、进程内模拟 | 同步发送到对端，没有序列化开销，但仍会走完整校验 |
 | `createHostMessageChannelPair()` | 浏览器宿主 | 创建 MessageChannel，返回 hostTransport 和可转移的 peerPort；service 用一条，每页 render 各用一条 |
 | `自定义 Transport` | 原生宿主 / WebSocket / 进程桥 | 必须保持帧边界、非空 messages 和 protocolVersion 校验 |
@@ -219,14 +220,14 @@ reply(request, { ok: false, error: { code, message, details } })
 Bridge 的 `assertJsonSafe` 做严格校验；runtime 的 `toJsonSafe` 会主动丢弃函数和 undefined、转换 Date/Map/Set，并把循环引用写成 `[Circular]`。事件序列化会先用后者清洗，确保能通过前者的校验。API 域同理：`callHost` 在过桥前剥离 `success`/`fail`/`complete` 和顶层函数——它们属于 service realm，由 `runApi` 调用；宿主只收到纯参数。
 :::
 
-## tree 域：权威树与渲染镜像同步 {#tree-protocol kicker="tree 协议"}
+## tree 域：权威树与二进制 TSNO 渲染镜像同步 {#tree-protocol kicker="tree 协议"}
 
-service 与 render 两个线程不共享内存。按 ADR-0035，service 侧 glass-easel 树是用户页面与组件 WXML 的唯一权威树，向 render 发送无模板组件壳定义和 `NodeOperation` 流（`nodeOps`）；render 侧不再加载用户模板，只负责节点镜像、内置组件、样式、DOM/手势事件、WXS handler 执行、查询与动画。事件携带共享节点 id 回传 service；查询和相交观测按组件 scope + selector 到 render 执行。
+service 与 render 两个线程不共享内存。按 ADR-0035 与 ADR-0037，service 侧 glass-easel 树是用户页面与组件 WXML 的唯一权威树，向 render 发送无模板组件壳定义和紧凑小端二进制 `TSNO` v1 节点操作流（经 `TransportFrame.attachments` 零拷贝传输，payload 通过 `nodeOpsAttachment` 引用附件索引；旧 JSON `nodeOps` 路径已删除）；render 侧不再加载用户模板，只负责解码 `TSNO` 维护节点镜像、内置组件、样式、DOM/手势事件、WXS handler 执行、查询与动画。
 
 | 消息 | 方向 | 内容 |
 | --- | --- | --- |
-| `tree.flow` | service → render | 首屏 flow：`define`（无模板组件壳定义）+ `ready` + 初始 `nodeOps`；可带独立 `tabFrame` 根元数据、页面样式、fallback app 样式、`pageScope`、`behaviorScheme`、`wxsModules` 和 `componentData` |
-| `tree.patch` | service → render | 增量更新：service 产出的增量 `nodeOps`、新可见的组件壳 `definitions`（懒分包加载后）、用于 WXS `change:prop`/诊断的 `componentData` 及 `ack` token |
+| `tree.flow` | service → render | 首屏 flow：`define`（无模板组件壳定义）+ `ready` + 二进制 `TSNO` 附件索引（`nodeOpsAttachment`）；可带独立 `tabFrame` 根元数据、页面样式、fallback app 样式、`pageScope`、`behaviorScheme`、`wxsModules` 和 `componentData` |
+| `tree.patch` | service → render | 增量更新：二进制 `TSNO` 增量附件（`nodeOpsAttachment`）、新可见的组件壳 `definitions`（懒分包加载后）、用于 WXS `change:prop`/诊断的 `componentData` 及 `ack` token |
 | `tree.ack` | render → service | 批次确认：回显 flow/patch 上的 `ack` token；service 用它 settle `setData` completion |
 | `tree.event` | render → service | 共享节点 id、可选最内层 `targetId`、name、宿主已归一化的 detail、touches 和 target/currentTarget 几何 |
 | `tree.eventReturn` | service → render | 通用 listener 返回值：`{ eventToken, result }`；token 和 result 由宿主解释，内核不识别 input/keyboard |
@@ -245,9 +246,10 @@ mask, zIndex, visible, style, props }`；`mask` 是未被 DOM 浮层遮挡的矩
 生成 CAShapeLayer mask。host 负责创建、裁剪和移动原生视图。该消息只走
 `render → host`，不经过 service，也不进入内核事件契约。
 
-首屏 flow 是一个带页面元数据与初始节点操作的 payload。`messages` 携带无模板组件壳 `define` 与 `ready`，树结构由 `nodeOps` 描述：
+首屏 flow 与增量 patch 的 JSON 信封保持轻量，节点操作流编码为小端二进制 `TSNO` v1（16 字节头 + 定长操作码 + 去重 UTF-8 字符串表）放在同帧 `attachments` 中由 HostCore 零拷贝透传：
 
 ```js
+// tree.flow 信封 payload（同帧 attachments[0] 为 "TSNO" v1 Uint8Array）
 {
   pageId: 'page-1',
   pagePath: 'pages/index/index',
@@ -257,21 +259,14 @@ mask, zIndex, visible, style, props }`；`mask` 是未被 DOM 浮层遮挡的矩
     { type: 'define', path: 'components/card/card', definition: { ... } },
     { type: 'ready' },
   ],
-  nodeOps: [
-    { op: 'createComponent', id: 'view-1', shadowId: 'view-2', tag: 'page' },
-    { op: 'setComponentPath', id: 'view-1', path: 'pages/index/index' },
-    // ...
-  ],
+  nodeOpsAttachment: 0,
 }
-```
 
-后续页面更新只发增量 `nodeOps`（文本/属性/样式/class/classAlias/WXS 绑定/增删改排）、可选新组件壳 `definitions` 和组件值补丁 `componentData`：
-
-```js
+// tree.patch 信封 payload（同帧 attachments[0] 为增量 "TSNO" v1 Uint8Array）
 {
   pageId: 'page-1',
-  nodeOps: [{ op: 'setText', id: 'view-5', text: '新的标题' }],
-  componentData: { 'view-3': { label: '新的标题' } },
+  nodeOpsAttachment: 0,
+  componentData: { '3': { label: '新的标题' } },
   // 仅懒分包加载新组件时出现：
   definitions: [{ path: 'packageA/components/lazy-badge/lazy-badge', ... }],
 }
@@ -292,6 +287,9 @@ domain 和 method 都是字符串，没有集中式的 schema 注册表；下面
 | runtime | `bootstrap` | control | host → service | 创建逻辑树和首屏，返回 pageId/initialData/componentSchemas；可选 `initialExitState` 在首屏 `onLoad` 前映射为 `this.exitState` |
 | runtime | `bootstrap` | control | host → render | 创建 TreeRenderer 并等待 tree.flow |
 | runtime | `inspectTree` | control | host/devtool → render | 返回渲染树 InspectNode |
+| runtime | `hmrApply` | control | host → service | 开发态应用增量模板/逻辑热替换，保留存量组件 `data` 与页面栈 |
+| runtime | `hmrStyle` | event | host → render | 开发态原地替换指定 `StyleScope` 样式表，零状态丢失 |
+| runtime | `traceControl` | event | host → service/render | 启停 Perfetto span 采集（关闭时零开销） |
 | runtime | `resize` | control | host → service | 转发窗口尺寸并触发页面 resize（内核不保存尺寸） |
 | runtime | `themeChange` | control | host → service | 转发宿主深浅色主题，向全局事件 hub 发 `themeChange` |
 | event | `global` | event | host → service | 宿主全局事件入口：payload `{ name, payload }`，runtime 转发到 `GlobalEventHub`（`wx.onXXX`） |
@@ -320,7 +318,7 @@ domain 和 method 都是字符串，没有集中式的 schema 注册表；下面
 | tree | `measure` | control | service → render | 按共享组件/页根 id 测量矩形 |
 | query | `select` | control | service → host → render | 在渲染树中查 selector，返回 rect/dataset/scroll |
 | query | `intersection` | control/event | service ↔ render | observe/disconnect 与 IntersectionObserver entry |
-| diagnostic | `diagnostic.log/warn/error/state` | event | service/render → host | 统一转成 RuntimeDiagnostic / UIState |
+| diagnostic | `diagnostic.log/warn/error/state/traceSpans` | event | service/render → host | 统一转成 RuntimeDiagnostic / UIState，或合入 HostCore `TraceCollector` |
 | api | `system.info` | call | service → host | 获取宿主系统信息（平台 handler；同步变体是 `callSync` 请求帧） |
 | api | `storage.*` | call | service → host | 读写宿主 storage |
 | api | `network.*` / `battery.get` | call | service → host | 网络请求、网络类型和电量 |
@@ -332,7 +330,7 @@ domain 和 method 都是字符串，没有集中式的 schema 注册表；下面
 
 `*Sync` API（`getSystemInfoSync`、`getStorageSync` 等）不走这条异步链路：宿主注入的 `__TINY_HOST_BRIDGE__` 实现 `sendSync`，`connection.callSync` 通过 `callSync` 请求 + `reply` 返回（见 [ADR-0016](https://github.com/tiny-devkit/tiny/blob/main/docs/adr/0016-pure-js-bridge-host-handle.md)），内核不保存 system/storage 快照。
 
-Skyline 客户端渲染（iOS 与 Electron 桌面端）除了复用 Bridge v1 处理页面栈、路由、`wx.*` API 与诊断之外，其渲染指令与布局回调单独走 [ADR-0036](https://github.com/tiny-devkit/tiny/blob/main/docs/adr/0036-skyline-render-object-and-ffi.md) 定义的纯 C ABI（`native/skyline-ffi`）与紧凑小端二进制 `RenderOp` v1（魔数 `"TSRO"`），不经由 JSON Bridge 序列化。
+Skyline 客户端渲染（iOS、Android 与 Electron 桌面端）除了复用 Bridge v1 处理页面栈、路由、`wx.*` API 与诊断之外，其上游节点变更通过 `SkylineNativeBackend.applyOperationsBinary` 经纯 C ABI `tiny_skyline_page_apply_ops_binary` 零拷贝送入 Rust（ADR-0037，旧 `apply_ops_json` 已删除），下游渲染指令与布局回调走 ADR-0036 定义的纯 C ABI（`native/skyline-ffi`）与紧凑小端二进制 `RenderOp` v1（魔数 `"TSRO"`），全链路零 JSON 序列化。
 
 ## 宿主如何转发消息 {#relay kicker="转发"}
 

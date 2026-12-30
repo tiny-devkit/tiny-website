@@ -3,16 +3,16 @@ title: 'service 跑权威树，'
 highlight: '宿主做节点镜像'
 eyebrow: '运行时'
 lede: >-
-  packages/runtime 是 Tiny 的小程序内核，不引用 window、document 或 iframe。按 ADR-0035，service 线程用 glass-easel 维护用户 WXML 的唯一权威树，负责 App/Page/Component、WXML 求值、页面栈、setData、observer、relations 并通过 backend ledger 产出节点操作流（`nodeOps`）；WebView 侧 render 线程不再加载用户模板，只作为节点镜像承载内置组件、WXS handler、样式、布局和 DOM；Skyline 客户端页面则通过 `SkylineNativeBackend` 直接对接 Rust `skyline-core` 与跨端 Flutter 渲染层（ADR-0036）。
+  `packages/runtime` 是 Tiny 的小程序内核，不引用 window、document 或 iframe。按 ADR-0035 与 ADR-0037，service 线程用 glass-easel 维护用户 WXML 的唯一权威树，负责 App/Page/Component、WXML 求值、页面栈、setData、observer、relations 与三层组件级 HMR，并将节点操作流编码为紧凑二进制 `TSNO` v1；WebView 侧 render 线程不再加载用户模板，只作为节点镜像解码 `TSNO` 并承载内置组件、WXS handler、样式、布局和 DOM；Skyline 客户端页面则通过 `SkylineNativeBackend.applyOperationsBinary` 零拷贝对接 Rust `skyline-core` 与跨端 Flutter 渲染层（ADR-0036）。
 stats:
   - ['1', 'WXML 权威树']
   - ['39', 'WebView 内置组件']
   - ['79.4%', 'API 范围覆盖']
-  - ['5', '组件生命周期']
+  - ['TSNO v1', '二进制节点协议']
 pills:
   - ['单权威树 + 节点镜像', 'good']
-  - ['service 拥有 WXML 树', 'good']
-  - ['render 无用户模板镜像', 'good']
+  - ['二进制 TSNO 零拷贝', 'good']
+  - ['三层组件级 HMR', 'good']
   - ['Skyline Composed 后端', 'good']
 description: '小程序内核：service 逻辑树与宿主渲染树的分工、tree 协议、setData、组件语义、样式、查询、WXS 和 canvas。'
 name: '运行时'
@@ -22,29 +22,29 @@ order: 4
 
 ## 一棵权威树，一侧节点镜像 {#overview kicker="总览"}
 
-按 ADR-0035（对齐微信 WebView + glass-easel），service 线程的 glass-easel 树是用户页面与组件 WXML 的唯一权威树；WebView 侧 render 线程不再加载或求值用户模板，只作为宿主侧的节点镜像承载内置组件、无模板组件壳、slot 投影、样式、布局、手势和独立 WXS handler runtime。两个线程不共享内存，所有 service 可见节点统一使用共享 service 节点 id，通过 `tree.flow` / `tree.patch` 传输的 `nodeOps` 单向增量同步；而在 Skyline 页面中，service 经 `selectBackend` 切换至 Composed 后端，把变更交给 Rust `skyline-core` 与 `renderers/skyline-flutter`（ADR-0036）。
+按 ADR-0035 与 ADR-0037（对齐微信 WebView + glass-easel），service 线程的 glass-easel 树是用户页面与组件 WXML 的唯一权威树；WebView 侧 render 线程不再加载或求值用户模板，只作为宿主侧的节点镜像承载内置组件、无模板组件壳、slot 投影、样式、布局、手势和独立 WXS handler runtime。两个线程不共享内存，所有 service 可见节点统一使用紧凑 `u32` 共享节点 id，节点操作流编码为小端二进制 `TSNO` v1 经 `tree.flow` / `tree.patch` 附件单向增量同步；而在 Skyline 页面中，service 经 `selectBackend` 切换至 Composed 后端，将复用 `TSNO` 字节缓冲通过 `applyOperationsBinary` 零拷贝交给 Rust `skyline-core` 与 `renderers/skyline-flutter`（ADR-0036）。
 
 ```text
 service thread                              render thread (one root per page)
 +-------------------------------+           +-------------------------------+
 | App / Page / Component        |           | host TreeRenderer (WebView)   |
-| glass-easel authoritative     |   tree    | template-less component shells|
-| WXML eval -> NodeOperation    | <-------> | real built-in components      |
-| data / observers / relations  | flow/patch| DOM / layout / styles         |
-| shared node ids (Shadow/Comp) |   event   | WXS handlers / no user tmpl   |
+| glass-easel authoritative     |  TSNO v1  | template-less component shells|
+| WXML eval -> TSNO binary ops  | <-------> | real built-in components      |
+| data / observers / HMR        | flow/patch| DOM / layout / styles         |
+| u32 node ids (Shadow/Comp)    |   event   | WXS handlers / no user tmpl   |
 +---------------+---------------+           +-------------------------------+
                 |
-                +--- Skyline page (iOS / Electron Desktop, ADR-0036)
-                     -> skyline-core + skyline-ffi (RenderOp v1) -> skyline-flutter
+                +--- Skyline page (iOS / Android / Desktop, ADR-0036 + 0037)
+                     -> applyOperationsBinary (TSNO) -> skyline-core -> RenderOp v1 -> skyline-flutter
 ```
 
 ::::split
-:::card{tag="service" title="权威树和业务状态"}
-glass-easel ComponentSpace 在 service 中运行，页面与自定义组件都是完整实例，拥有 data、properties、observers、relations、lifetimes、用户 WXML 求值、WXS 表达式求值、带类型的 dataset 和共享节点 id。`LogicBackendContext` + `NodeOperationLedger` 按页记录节点操作流（WebView 默认 Shadow 模式 `mode = 1`，Skyline 切换 Composed 模式 `mode = 2`）。
+:::card{tag="service" title="权威树、业务状态与组件 HMR"}
+glass-easel ComponentSpace 在 service 中运行，页面与自定义组件都是完整实例，拥有 data、properties、observers、relations、lifetimes、用户 WXML 求值、WXS 表达式求值、带类型的 dataset 和 `u32` 共享节点 id。`LogicBackendContext` + `NodeOperationLedger` 按页录制操作流并编码为 `TSNO` v1（WebView Shadow 模式 `mode = 1`，Skyline Composed 模式 `mode = 2`）；开发态响应 `runtime.hmrApply` 原地热替换样式、模板或方法。
 :::
 
 :::card{tag="render" tone="violet" title="无模板镜像、内置组件和渲染后端"}
-WebView 模式下每个页面有一个 render root，宿主的 `TreeRenderer` 根据 `nodeOps` 镜像页面节点，创建真实 `tiny-*` 内置组件、无模板组件壳、slot 投影、shadow root、样式和布局，并在独立 `wxsRuntime` 上直接执行 WXS 事件 handler 与 `change:prop`。Skyline 模式下由 `skyline-core` 计算样式/布局并经二进制 `RenderOp` v1 驱动 `RenderSkylineBox`。
+WebView 模式下每个页面有一个 render root，宿主的 `TreeRenderer` 解码二进制 `TSNO` 附件并镜像页面节点，创建真实 `tiny-*` 内置组件、无模板组件壳、slot 投影、shadow root、样式和布局，并在独立 `wxsRuntime` 上直接执行 WXS 事件 handler 与 `change:prop`。Skyline 模式下由 `skyline-core` 直接解码二进制 `TSNO`（真机均值 60 µs）、执行增量文本排版与布局，并经二进制 `RenderOp` v1 驱动 `RenderSkylineBox`。
 :::
 ::::
 
@@ -94,7 +94,7 @@ service 是“小程序应用”真正运行的地方，由 `bootServiceThread` 
 ::::
 
 :::callout{title="每个页面都有自己的 render root"}
-浏览器宿主固定为每页一个 render iframe，iOS 为每页一个 WKWebView（Skyline 页共享单 FlutterEngine 内的路由栈）。`navigateBack` 只销毁被移除页面的 surface，保留页的 DOM、滚动位置和定时器继续存在；`switchTab` 复用缓存的 tab 页。
+浏览器宿主固定为每页一个 render iframe（含 1 槽预热池），iOS 为每页一个 WKWebView，Android 为每页一个 Android WebView（含 `WebViewRenderPool`）；Skyline 页则在 iOS/Android/桌面端共享 Flutter 引擎内的路由栈。`navigateBack` 只销毁被移除页面的 surface，保留页的 DOM、滚动位置和定时器继续存在；`switchTab` 复用缓存的 tab 页。
 :::
 
 ## 兼容输入可配，Tiny 内部名固定 {#naming kicker="命名边界" nav="命名"}
@@ -379,7 +379,7 @@ export type TreeRenderer = {
 :::
 
 :::card{tag="Skyline" title="Flutter RenderSkylineBox"}
-Skyline 页面通过 `SkylineNativeBackend` 驱动 Rust `native/skyline-core`，以二进制 `RenderOp` v1 经 `native/skyline-ffi` 驱动 `renderers/skyline-flutter`，在 iOS 与 Electron 桌面端复用同一套持久 `RenderObject` 树。
+Skyline 页面通过 `SkylineNativeBackend.applyOperationsBinary` 零拷贝驱动 Rust `native/skyline-core`（支持增量文本排版、Paragraph 缓存复用与 source-scoped 滚动帧），再以二进制 `RenderOp` v1 经 `native/skyline-ffi` 驱动 `renderers/skyline-flutter`，在 iOS、Android 与 Electron 桌面端复用同一套持久 `RenderObject` 树。
 :::
 
 :::card{tag="Test" title="headless TreeRenderer / NodeOperationMirror"}
@@ -407,7 +407,7 @@ Skyline 内置组件定义、默认 UA 样式（对齐 `WASkylineStyle.css`）�
 
 | 组件组 | 当前支持 | 实现方式 |
 | --- | --- | --- |
-| view / text / label / image / icon | hover、inline、selectable、decode、space、aria；label for；图片 13 种 mode | WebView 真实 `tiny-*` 宿主 + slot；Skyline 对应 `RenderSkylineBox` / `RenderSkylineText` / `RenderSkylineImage` |
+| view / text / label / image / icon | hover、inline、selectable、decode、space、aria；label for；图片 13 种 mode；WebView 与 Skyline 图标统一对齐 `style: v1` WeUI | WebView 真实 `tiny-*` 宿主 + slot；Skyline 对应 `RenderSkylineBox` / `RenderSkylineText` / `RenderSkylineImage` |
 | button | type/size/plain/loading/disabled、formType、openType 事件映射、hover 时序 | WebView 与 Skyline 各自实现（已按微信对齐 44 组状态样式） |
 | input / textarea / picker | value、focus、confirm、selection、composition；picker 列和值 | WebView DOM / iOS 同层 `NativeSameLayerHost` / Skyline `EditableText` |
 | checkbox / radio / switch / slider | checked/disabled/value/color；change/checkboxstate；group change | 共享 `group`/`item` behavior + 渲染器原生样式 |
@@ -498,8 +498,8 @@ trait behaviors、componentPlaceholder、generics、definitionFilter、pureDataP
 14 项页面生命周期和 5 个路由 API 已接，分享回调、下拉刷新、独立分包与退出状态可用；跨浏览器会话或原生冷启动时的退出状态落盘策略仍由具体宿主决定。
 :::
 
-:::card{tag="Skyline" tone="warn" title="P2 宿主与验证仍在补齐"}
-ADR-0036 的 iOS 与 Electron 桌面端 Skyline 管线已跑通；桌面端 GPU/Metal 离屏后端、Android 宿主以及跨端截图对拍 CI 仍在后续规划中。
+:::card{tag="Skyline" tone="warn" title="桌面 GPU 离屏后端与截图对拍 CI 待补"}
+ADR-0036 与 ADR-0037 的 iOS、Android 与 Electron 桌面端 Skyline 管线均已落地并完成真机性能基线实测；桌面端 GPU/Metal 离屏纹理路径与跨端截图 diff 自动门禁仍在后续迭代中。
 :::
 ::::
 

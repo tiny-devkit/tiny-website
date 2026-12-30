@@ -3,13 +3,13 @@ title: '从 WXML 到 manifest，'
 highlight: '完整拆解编译流程'
 eyebrow: '编译器'
 lede: >-
-  @tiny-devkit/compiler（位于 tiny-devkit/tiny 的 packages/compiler）是宿主无关的小程序核心编译器；@tiny-devkit/cli（位于 tiny-devkit/tiny-devtool）在其上提供 tiny build 与 tiny dev 命令行。它先找到页面和组件，读取命名配置，再把 WXML 编成 ProcGen、WXSS 编成带作用域的 CSS（以及 Skyline 页面的 .fpcssb 二进制样式）、TS/JS 打包成主包与分包 service bundle，最后生成一份所有宿主都能读取的 schema-v2 manifest。
+  `@tiny-devkit/compiler`（位于 `tiny-devkit/tiny` 的 `packages/compiler`）是宿主无关的小程序核心编译器；`@tiny-devkit/cli`（位于 `tiny-devkit/tiny-devtool`）在其上提供 `tiny build` 与 `tiny dev` 命令行。生产构建使用 `compileMiniProgram` 产出所有宿主通用的 schema-v2 manifest 与 Skyline `.fpcssb` 二进制样式；本地开发则使用 `createIncrementalCompiler` 维护内存文件依赖图，按样式/模板/脚本分级输出增量 HMR 补丁。
 stats:
   - ['1', '核心编译器']
-  - ['6', '产物类型']
+  - ['4', 'HMR 变更分级']
   - ['2', 'manifest schema']
   - ['0', '运行时 WXML 解析']
-description: '小程序引擎的编译流程：入口发现、命名配置、WXML 到 ProcGen、WXSS 作用域与 Skyline .fpcssb、TS 转译、分包拆分与 manifest。'
+description: '小程序引擎的编译流程：入口发现、命名配置、WXML 到 ProcGen、WXSS 作用域与 Skyline .fpcssb、TS 转译、分包拆分、增量 HMR 依赖图与 manifest。'
 name: '编译'
 pageTitle: '编译流程 · Tiny 小程序引擎'
 order: 3
@@ -34,7 +34,7 @@ order: 3
 | 编译模板 |  | 把所有模板文件放进同一个 TmplGroup，处理 import/include/template、模板脚本、作用域标记和 animation 属性序列化。 | compileTemplates() |
 | 编译样式与 Skyline 二进制表 |  | app 样式保持全局；页面和组件样式加固定 Tiny class/tag scope、rpx 转 vw、内联简单 @import 并归一化 url()；对启用 Skyline 渲染的页面/组件额外通过 @tiny-devkit/skyline-css-wasm 编译为 .fpcssb 二进制样式。 | compileStyles() |
 | 复制资源 |  | 所有非编译输入文件按原相对路径复制，不做大小或类型判断；资源 URL 在运行时由宿主解析。 | copyAssets() |
-| 生成 manifest 和入口 |  | 汇总产物、runtimeCompatibility 和诊断，写出 manifest.json；按分包拆出 `service.<pkg>.js` 与共享 chunks/，生成 service.js、service.all.js（iOS eager）和 templates.js，并用 esbuild 打包。 | createManifest() · writeEntryArtifacts() |
+| 生成 manifest 和入口 |  | 汇总产物、runtimeCompatibility 和诊断，写出 manifest.json；按分包拆出 `service.<pkg>.js` 与共享 chunks/，生成 service.js、service.all.js（iOS/Android eager）和 templates.js，并用 esbuild 打包（显式隔离祖先目录 `type: "module"` 影响）。 | createManifest() · writeEntryArtifacts() |
 :::
 
 ## 页面和组件是怎么找到的 {#discovery kicker="入口规则"}
@@ -49,7 +49,7 @@ order: 3
 :::
 
 :::card{tag="pages" title="主包和分包"}
-`appConfig.pages` 排在前面，`subPackages[].pages` 按 `root + page` 拼接后排在后面；manifest 额外携带每个分包的 `root`/`pages`/`independent`/`service` 元数据。分包页面和“只被这一个分包使用”的组件会进入独立的 `service.<pkg>.js`，主包和跨分包共享组件保持在 `service.js`；带 `componentPlaceholder` 的跨包组件留在所属分包，页面记录 `asyncSubPackages`；主包和分包 entry 一起做 esbuild code splitting，共享模块落在 `chunks/`，另为 iOS 生成 eager `service.all.js`；`preloadRule` 会被校验并归一化进 manifest（`page`/`network`/`packages`）；独立分包会跳过主包全局 `usingComponents`，引用主包组件报 `INDEPENDENT_PACKAGE_DEPENDENCY`。
+`appConfig.pages` 排在前面，`subPackages[].pages` 按 `root + page` 拼接后排在后面；manifest 额外携带每个分包的 `root`/`pages`/`independent`/`service` 元数据。分包页面和“只被这一个分包使用”的组件会进入独立的 `service.<pkg>.js`，主包和跨分包共享组件保持在 `service.js`；带 `componentPlaceholder` 的跨包组件留在所属分包，页面记录 `asyncSubPackages`；主包和分包 entry 一起做 esbuild code splitting，共享模块落在 `chunks/`，另为 iOS 与 Android 生成 eager `service.all.js`；`preloadRule` 会被校验并归一化进 manifest（`page`/`network`/`packages`）；独立分包会跳过主包全局 `usingComponents`，引用主包组件报 `INDEPENDENT_PACKAGE_DEPENDENCY`。
 
 页面的先后顺序，就是 manifest 里 `pages` 的顺序。
 :::
@@ -276,7 +276,7 @@ devtool 导航栏已按 `prefers-color-scheme` 读取 `darkEffective`；`wx.onTh
 | 收集可达脚本 |  | 从 app、页面和组件入口出发，解析 import/export 和 require 的静态字面量，按 .js/.ts/.tsx 以及 index.* 的规则查找。 | collectReachableScripts() · queueLocalScript() |
 | 转译 TypeScript |  | ts.transpileModule 输出 ESNext + ESNext modules + source map，诊断带行列号。这里只做转译；语义检查由独立的 typecheckScripts 阶段负责（有 tsconfig 或显式开启时）。 | target: ESNext · module: ESNext |
 | 修正相对模块路径 |  | 浏览器 ESM 需要显式扩展名。把 ./foo 改成 ./foo.js，目录入口改成 ./foo/index.js；裸模块名不变。 | rewriteRelativeModuleSpecifiers() |
-| 生成 service 入口 |  | 主包生成 service.js，分包生成 `service.<pkg>.js`，同时为 iOS 生成 eager 的 service.all.js；App/Page/Component 在导入时注册到 service 的 registry。 | import './scripts/app.js' ... |
+| 生成 service 入口 |  | 主包生成 service.js，分包生成 `service.<pkg>.js`，同时为 iOS/Android 生成 eager 的 service.all.js；App/Page/Component 在导入时注册到 service 的 registry。 | import './scripts/app.js' ... |
 | 用 esbuild 打包 service |  | format 为 esm，platform 为 browser，target 为 es2019，开启 code splitting（共享模块落在 chunks/）与 sourcemap。ECharts 这类 CJS/UMD 依赖会在这里被吸收。 | bundle() · SCRIPT_BUNDLE_ERROR = warning |
 :::
 
@@ -363,7 +363,7 @@ generated/
 |-- manifest.json            # 唯一索引（schemaVersion: 2）
 |-- service.js               # esbuild 打包后的主包服务线程入口
 |-- service.<pkg>.js         # 分包按需服务入口（有分包时）
-|-- service.all.js           # iOS 预打包全量入口（有分包时）
+|-- service.all.js           # iOS / Android 预打包全量入口（有分包时）
 |-- chunks/                  # 跨包共享 ESM chunk
 |-- templates.js             # groupList + wxsModules + content(path, name)
 |-- scripts/
@@ -429,15 +429,28 @@ TypeScript 转译和 PostCSS 都会输出 source map，并写入 `sourcesContent
 宿主会把 `manifest.diagnostics` 和运行时诊断放进同一条诊断通道，所以 devtool 能同时看到编译错误和运行时错误，不需要另开一个构建日志面板。
 :::
 
+## 增量编译会话与三层 HMR（ADR-0037） {#incremental kicker="增量 HMR"}
+
+除 `compileMiniProgram` 全量构建外，`@tiny-devkit/compiler` 现已导出 `createIncrementalCompiler(options)` 增量编译会话，在内存中维护 `sourceFile -> { kind, ownerPath, dependents, artifacts }` 依赖图，供 `tiny dev` 实时驱动热更新：
+
+| `HmrUpdateKind` | 触发文件类型 | 编译与更新行为 |
+| --- | --- | --- |
+| `style` | `.wxss` | 仅重编受影响的 WebView scoped CSS 与 Skyline `.fpcssb`，通过 `runtime.hmrStyle` 原地替换，零状态丢失、零闪烁 |
+| `template` | `.wxml` | 仅重编受影响的 `ProcGen` 模板项，经 `runtime.hmrApply` 在 service `ComponentSpace` 内原地替换并重算存量组件实例，保留 `data`、页面栈与滚动位置 |
+| `script` | `.js` / `.ts` / `.wxs` | 重编变更模块并比对导出结构：方法/observer/WXS 编辑原地热替换；初始 `data` 键结构、`relations`、`behaviors` 变更则附带 `HMR_RELOAD_REASON` 诊断并干净重载 |
+| `full-reload` | `app.json`、页面/组件配置拓扑变化 | 路由表或 `usingComponents` 拓扑变化时退回完整重编与整应用刷新 |
+
+:::callout{title="已取代旧的全量重建 + SSE 模式"}
+`tiny dev` 已移除旧的每次保存清空目录全量构建 + 单向 SSE 刷新路径，改由 `createIncrementalCompiler` + 双向 WebSocket（`/__tiny_dev/ws`）同时向浏览器调试器、Electron 桌面端与局域网 iOS/Android Tiny Explorer 推送增量更新。
+:::
+
 ## 当前编译器还有这些限制 {#limits kicker="限制"}
 
-这些不是缺陷，而是还没有做的部分。了解之后，排查问题时就不容易把构建问题当成运行时问题。
+这些不是缺陷，而是当前明确的设计边界。了解之后，排查问题时就不容易把构建问题当成运行时问题。
 
 ::::cards
-:::card{tag="全量构建" tone="warn" title="每次都从头编译"}
-`compileMiniProgram` 每次都会清空输出并重新编译，`clean` 默认开启。没有增量依赖图，也没有缓存。
-
-`tiny dev` 的监听在防抖后重新全量构建，并通过 SSE 通知调试器刷新当前会话。
+:::card{tag="持久化缓存" tone="warn" title="增量图目前常驻开发进程内存"}
+`createIncrementalCompiler` 已在 `tiny dev` 进程内维护增量依赖图与分级 HMR；跨进程重启的磁盘级持久构建缓存尚未落地，`tiny build` 生产构建仍为干净全量构建。
 :::
 
 :::card{tag="样式" tone="warn" title="编译期只处理作用域与二进制表"}

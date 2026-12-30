@@ -5,12 +5,15 @@ import {
   Card,
   Cards,
   CodeBlock,
+  EmbedFrame,
   Flow,
   PageHero,
   PageNav,
   Section,
   Sequence,
+  Showcase,
   Table,
+  Tabs,
 } from '../components/ui'
 
 /**
@@ -44,11 +47,21 @@ function heroTitle(meta) {
     : meta.title
 }
 
+function renderInlineCodeText(text) {
+  if (typeof text !== 'string' || !text.includes('`')) return text
+  return text.split(/(`[^`]+`)/g).map((part, index) => {
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return h('code', { key: index }, part.slice(1, -1))
+    }
+    return part
+  })
+}
+
 function renderPageHero(meta) {
   return h(PageHero, {
     eyebrow: meta.eyebrow,
     title: heroTitle(meta),
-    lede: meta.lede,
+    lede: renderInlineCodeText(meta.lede),
     stats: meta.stats ?? [],
     pills: meta.pills ?? [],
   })
@@ -64,7 +77,7 @@ function renderLandingHero(meta) {
       { className: 'shell' },
       h('p', { className: 'eyebrow' }, meta.eyebrow),
       h('h1', null, heroTitle(meta)),
-      h('p', { className: 'lede' }, meta.lede),
+      h('p', { className: 'lede' }, renderInlineCodeText(meta.lede)),
       h(
         'div',
         { className: 'hero-actions' },
@@ -131,7 +144,37 @@ function renderBlock(block, index) {
     case 'card':
       return h(
         Card,
-        { key, tag: block.tag, title: block.title, tone: block.tone },
+        {
+          key,
+          tag: block.tag,
+          title: block.title,
+          tone: block.tone,
+          href: block.href ? resolveContentHref(block.href) : undefined,
+          cta: block.cta,
+        },
+        ...block.children.map(renderBlock),
+      )
+    case 'tabs':
+      return h(Tabs, {
+        key,
+        items: block.children.map((tab, tabIndex) => ({
+          label: tab.label,
+          badge: tab.badge,
+          content: tab.children.map((child, childIndex) =>
+            renderBlock(child, `${index}-${tabIndex}-${childIndex}`),
+          ),
+        })),
+      })
+    case 'showcase':
+      return h(
+        Showcase,
+        {
+          key,
+          badge: block.badge,
+          title: block.title,
+          cta: block.cta,
+          href: block.href ? resolveContentHref(block.href) : undefined,
+        },
         ...block.children.map(renderBlock),
       )
     case 'split':
@@ -147,43 +190,15 @@ function renderBlock(block, index) {
       return h(Sequence, { key, steps: block.steps })
     case 'flow':
       return h(Flow, { key, nodes: block.nodes })
-    case 'embed': {
-      const src = resolveAssetSrc(block.src)
-      const frame = h(
-        'div',
-        { key: `${key}-frame`, className: 'devtool-frame' },
-        h('iframe', {
-          src,
-          title: block.title,
-          loading: 'lazy',
-          allow: 'fullscreen',
-        }),
-      )
-      if (!block.label) return frame
-      return h(
-        React.Fragment,
-        { key },
-        h(
-          'div',
-          { className: 'devtool-bar' },
-          h(
-            'div',
-            { className: 'devtool-bar-copy' },
-            h('span', { className: 'devtool-dot', 'aria-hidden': 'true' }),
-            h('strong', null, block.label),
-            block.badge ? h('code', null, block.badge) : null,
-          ),
-          block.open
-            ? h(
-                'a',
-                { className: 'button ghost', href: src, target: '_blank', rel: 'noreferrer' },
-                block.open,
-              )
-            : null,
-        ),
-        frame,
-      )
-    }
+    case 'embed':
+      return h(EmbedFrame, {
+        key,
+        src: resolveAssetSrc(block.src),
+        title: block.title,
+        label: block.label,
+        badge: block.badge,
+        open: block.open,
+      })
     default:
       throw new Error(`unknown block: ${block.type}`)
   }

@@ -3,7 +3,7 @@ title: '不用安装，'
 highlight: '在浏览器里调试真实运行时'
 eyebrow: '在线调试器'
 lede: >-
-  这是 tiny-devtool Web 调试器（tiny-devkit/tiny-devtool 的 web/ 包）的生产构建，会随网站一起发布。它通过 `@tiny-devkit/web-sdk` 启动 service 逻辑树和每页 render 树，加载 `tiny-tests` 里的真实编译产物，并提供应用列表、设备框、宿主导航、页面导航、生命周期控制、Console 和 Elements；本地开发除 `tiny dev` 浏览器调试器外，还可使用 Electron 桌面端（`tiny-devtool/desktop`）同时调试 WebView 与 Skyline 页面。
+  这是 tiny-devtool Web 调试器（`tiny-devkit/tiny-devtool` 的 `web/` 包）的生产构建，会随网站一起发布。它通过 `@tiny-devkit/web-sdk` 启动 service 逻辑树和每页 render 树，加载 `tiny-tests` 里的真实编译产物，并提供应用列表、设备框、宿主导航、页面导航、生命周期控制、Console、Elements 与 Perfetto 录制工具栏；本地开发使用 `tiny dev` 即可启用增量 WS HMR、`--lan` 真机扫码预览（对接 iOS/Android Tiny Explorer）与标准 CDP 调试，也可用 Electron 桌面端同时调试 WebView 与 Skyline 页面。
 stats:
   - ['11', '测试应用']
   - ['1', 'service iframe']
@@ -14,9 +14,9 @@ pills:
   - ['宿主导航和 tabBar', 'good']
   - ['相对路径', 'good']
   - ['GitHub Pages', 'good']
-description: '在浏览器里调试真实的小程序运行时：内嵌 devtool 的生产构建、跨仓构建流程、路径约定与 Electron 桌面端调试器。'
-name: '调试器'
-pageTitle: '在线调试器 · Tiny 小程序引擎'
+description: '在浏览器里直接体验和调试真实的小程序运行时：11 个内置编译示例、双线程沙箱、跨仓构建流程与 Electron 桌面端调试器。'
+name: '在线体验'
+pageTitle: '在线体验与调试器 · Tiny 小程序引擎'
 order: 7
 ---
 
@@ -24,7 +24,7 @@ order: 7
 
 面板会列出 `tiny-tests`（`apps/` 与 `e2e/`）下的全部 11 个 WebView 测试应用。第一次打开时进入应用列表，点击应用后启动运行时，默认从它的首页开始。
 
-本地开发项目时，`tiny dev <project>`（`@tiny-devkit/cli`）会启动同一套调试器的单项目模式：自动打开当前项目、隐藏应用列表，并在保存后重新编译并通过 SSE 刷新当前调试会话。如需调试 Skyline 页面，可使用 `tiny-devtool/desktop` Electron 混合调试器。
+本地开发项目时，`tiny dev <project>`（`@tiny-devkit/cli`）会启动同一套调试器的单项目模式：通过 `@tiny-devkit/compiler` 的 `createIncrementalCompiler` 与双向 WebSocket（`/__tiny_dev/ws`，已取代旧 SSE）实现样式/模板/逻辑三层保态 HMR；加上 `--lan` 会在终端打印局域网二维码供 iOS 与 Android **Tiny Explorer** 真机扫码热预览与上传 Perfetto Trace；同时暴露标准 CDP 端点（`/json/list`、`/json/version`、`/devtools/page/<id>`），支持用 Chrome DevTools / VS Code 分别挂载 Service 与 Render 线程调试。如需桌面调试 Skyline 页面，可使用 `tiny-devtool/desktop` Electron 混合调试器。
 
 :::embed{src="./devtool/index.html" title="Tiny 在线调试器" label="Tiny Runtime Debugger" badge="11 个测试应用" open="在新标签页打开 ↗"}
 :::
@@ -91,8 +91,8 @@ React 不直接发送协议消息。它订阅 `DevtoolRuntimeClient` 投影出�
 ::::
 
 ::::stack
-:::card{tag="DevtoolToolbar" title="控制区"}
-应用选择、当前页面、页面栈和上限、Navigate、Inspect、Reload、Close app、Foreground/Background、Back、SwitchTab。
+:::card{tag="DevtoolToolbar" title="控制与性能录制区"}
+应用选择、当前页面、页面栈和上限、Navigate、Inspect、Reload、Close app、Foreground/Background、Back、SwitchTab，以及 HostCore Perfetto Trace 启停录制与 Chrome Trace JSON 导出。
 :::
 
 :::card{tag="DebugPanel" title="观察区"}
@@ -128,7 +128,7 @@ Console 显示结构化诊断（最多保留 500 条），Elements 显示 `runti
 
 ::::cards{layout="three"}
 :::card{title="WebView 测试应用"}
-默认发布 `tiny-tests` 全部 11 个 WebView 测试应用，已移除 `.map` 产物；Skyline 页面需使用 `tiny-devtool/desktop` 或 `tiny-ios` 体验。
+默认发布 `tiny-tests` 全部 11 个 WebView 测试应用，已移除 `.map` 产物；Skyline 页面需使用 `tiny-devtool/desktop`、`tiny-ios` 或 `tiny-android`（Tiny Explorer）体验。
 :::
 
 :::card{title="纯静态"}

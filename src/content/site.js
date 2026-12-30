@@ -10,7 +10,11 @@
 export const siteBase = import.meta.env.BASE_URL
 
 export function routeHref(route) {
-  return route ? `${siteBase}${route}/` : siteBase
+  if (!route) return siteBase
+  const match = /^([^?#]*)(.*)$/.exec(route)
+  const cleanRoute = (match?.[1] ?? '').replace(/^\/+|\/+$/g, '')
+  const suffix = match?.[2] ?? ''
+  return cleanRoute ? `${siteBase}${cleanRoute}/${suffix}` : `${siteBase}${suffix}`
 }
 
 /** `pathname` → route key (`''` for the landing page). */

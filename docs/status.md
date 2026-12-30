@@ -1,18 +1,17 @@
 ---
-title: '多仓解耦完成，'
-highlight: '双渲染与生态能力持续补齐'
+title: '四端宿主与二进制管线就位，'
+highlight: '生态能力与工程自动化持续深化'
 eyebrow: '现状'
 lede: >-
-  核心引擎与各端宿主已完成 7 仓库拆分，service 单权威树 + 无模板渲染镜像（ADR-0035）、Rust + Flutter Skyline 渲染管线（ADR-0036）、277 项范围内微信 API、Web SDK、iOS TinyKit 与 Electron 混合桌面端调试器都已跑通；接下来重点补齐 iOS 原生 API/WebGL、桌面端 GPU 离屏后端、Android Skyline 宿主、视觉回归与性能基线。下面的判断都按当前代码与测试实测给出。
+  核心引擎与各端宿主已完成 8 仓库拆分，ADR-0035（单权威树 + 无模板渲染镜像）、ADR-0036（Rust + Flutter Skyline）、ADR-0037（Perfetto 追踪 + 二进制 `TSNO` 零拷贝 + 预热池 + 三层组件 HMR + Tiny Explorer + CDP）以及 `tiny-android`（V8 11.0 + WebView + Flutter Skyline）均已落地并留档 iOS / Android 真机性能基线；接下来重点补齐移动端剩余原生 API handler 与 WebGL、桌面端 GPU 离屏后端，以及 CI 视觉与性能自动回归门禁。下面的判断都按当前代码与测试实测给出。
 pills:
-  - ['7 仓库解耦', 'good']
-  - ['内核零宿主依赖', 'good']
-  - ['ADR-0035 权威树', 'good']
-  - ['ADR-0036 Skyline', 'good']
+  - ['8 仓库解耦', 'good']
+  - ['Web + iOS + Android + Desktop', 'good']
+  - ['ADR-0035 / 0036 / 0037 落地', 'good']
   - ['API 范围覆盖 79.4%', 'good']
-  - ['Web + iOS + Desktop', 'good']
-  - ['性能未量化', 'warn']
-description: 'Tiny 小程序引擎的现状：已跑通的能力、微信 API 覆盖度、ADR-0036 Skyline 进展、宿主缺口、下一步规划与设计约束。'
+  - ['iOS / Android 真机性能基线', 'good']
+  - ['CI 视觉与性能门禁待补', 'warn']
+description: 'Tiny 小程序引擎的现状：8 仓库格局、ADR-0035/0036/0037 落地进展、Web/iOS/Android/Desktop 四端宿主成熟度、真机性能基线、已知缺口与下一步规划。'
 name: '现状'
 pageTitle: '现状 · Tiny 小程序引擎'
 order: 9
@@ -20,32 +19,33 @@ order: 9
 
 ## 逐项看现在做到哪一步 {#maturity kicker="成熟度"}
 
-“可用”表示有自动化测试、能在真实测试小程序里跑起来，并不代表和微信全部细节 100% 一致。
+“可用”表示有自动化测试或真机实测验证、能在真实小程序里跑起来，并不代表和微信全部细节 100% 一致。
 
 | 领域 | 状态 | 当前情况和边界 |
 | --- | --- | --- |
-| 仓库与边界 | :pill[已解耦]{tone="good"} | 按职责拆分为 `tiny-devkit` 组织下 7 个独立仓库（`workspace` / `tiny` / `tiny-web` / `tiny-ios` / `tiny-devtool` / `tiny-tests` / `tiny-website`）；`tiny` 包含 14 个可发布核心包、6 个 Rust crate 与 `renderers/skyline-flutter`，由 `pnpm check:all` 静态守卫。 |
-| 编译核心 | :pill[可用]{tone="good"} | `@tiny-devkit/compiler` 已从 CLI 抽离至核心仓：支持 pages/components/subPackages、`miniprogram_npm`、可配置兼容输入、WXML→ProcGen、WXSS 作用域 + Skyline `.fpcssb` 二进制样式（`@tiny-devkit/skyline-css-wasm`）、分包 `service.<pkg>.js` 与共享 `chunks/`、`preloadRule`、`componentPlaceholder`、`theme.json` 与可选 TS 类型检查；当前仍是全量构建。 |
-| WXS | :pill[可用]{tone="good"} | 编译期 AST 转换、模块表、动态 WXS 绑定（`addWxsBinding`/`removeWxsBinding`）、descriptor、`change:prop` 和 rpx 750；按微信 glass-easel 实测语义，模板表达式 WXS 跑在 service 线程，事件 handler 与 `change:prop` 跑在 render 独立 `wxsRuntime`，两侧模块状态隔离。 |
-| service runtime | :pill[可用]{tone="good"} | App/Page/Component、页面栈、5 个路由 API、14 项页面生命周期、7 项应用生命周期、`setData`、behaviors/observers/relations/generics/definitionFilter/pureDataPattern/traits、ADR-0035 权威树与 `NodeOperationLedger` 增量 `nodeOps`、分包按需加载与独立分包入口；`App()` 注册无副作用，前后台事件归宿主 `event.global`。 |
-| WebView 渲染树 | :pill[可用]{tone="good"} | 宿主无模板 `TreeRenderer`（Web/iOS 复用 `@tiny-devkit/host-web` 的 `createGlassRenderTree`）：消费 `nodeOps` 构建真实内置组件、无模板组件壳、slot 投影、shadow root、样式、布局、DOM、独立 WXS handler runtime、query、measure、IntersectionObserver 与 `inspectTree`。 |
-| Skyline 渲染 | :pill[已落地（P0/P1）]{tone="good"} | ADR-0036 Phases 0–4 已完成：`native/skyline-core` + `native/skyline-ffi` 纯 C ABI + 跨端 `renderers/skyline-flutter` 持久 `RenderSkylineBox` 树（二进制 `RenderOp` v1、`ui.ParagraphBuilder` 统一测字、Sliver 滚动、`GestureArena`、单引擎路由栈、Worklet），已接入 iOS `SkylineRenderSurface` 与 Electron 桌面端无头 Embedder；早期 DisplayList JSON / `MethodChannel` 已删除。 |
-| Bridge 协议 | :pill[可用]{tone="good"} | 7 个在用消息域；信封与帧、纯 JS 连接、全局 `__TINY_HOST_BRIDGE__`（`send`/`sendSync`/`onFrame`）、握手、超时、批处理、JSON 校验；Skyline 渲染热路径另走纯 C ABI 二进制 `RenderOp` v1。 |
-| Web 宿主与 SDK | :pill[可用（0.x）]{tone="good"} | `@tiny-devkit/host-web` + `@tiny-devkit/web-sdk`（`tiny-web`）：提供 `mountTinyProgram`、默认 Web 宿主 API、能力清单、内嵌 blob 线程与严格 CSP 静态同源线程（`threads.baseUrl`），已通过 Chromium/Firefox/WebKit `pnpm sdk:web:check`。 |
-| iOS 宿主 | :pill[可用]{tone="good"} | `tiny-ios` 根目录即 `TinyKit` Swift Package（`TinyProgram` / `TinyProgramView`）+ `TinyHost` + `@tiny-devkit/host-ios`：UniFFI Rust HostCore、JSCore service、每页 WKWebView（含同层 `NativeSameLayerHost` 输入）与 Flutter `SkylineRenderSurface`、UserDefaults、Canvas 2D 回放、3 会话 LRU 保活；11 个 WebView fixture 与 `parity-demo` 均已验证，真机签名安装已跑通。 |
-| 开发者工具 | :pill[Web + 桌面端]{tone="good"} | `tiny-devtool` 提供 `@tiny-devkit/cli`（`tiny build` / `tiny dev`）、Web 调试器（多应用/3 会话保活/Console/Lifecycle/Elements/Reload 快照）与 Electron 混合桌面端调试器（`WebContentsView` + 无头 Flutter Skyline TSFM 共享内存 WebGL 合成 + `DomHighLighter`）。 |
-| 内置组件 | :pill[较完整]{tone="good"} | 共享行为沉淀在 `@tiny-devkit/components-behaviors`；WebView 39 个标签在 `@tiny-devkit/components-web` 全部落地（`parity-demo` 覆盖 30 组原子用例）；Skyline 组件定义与 UA 样式在 `@tiny-devkit/components-skyline`。video/audio/map/web-view 在浏览器侧仍是近似，editor/广告/直播/开放能力等约 20 个平台组件未支持。 |
+| 仓库与边界 | :pill[已解耦]{tone="good"} | 按职责拆分为 `tiny-devkit` 组织下 8 个独立仓库（`workspace` / `tiny` / `tiny-web` / `tiny-ios` / `tiny-android` / `tiny-devtool` / `tiny-tests` / `tiny-website`）；`tiny` 包含 14 个可发布核心包、6 个 Rust crate 与 `renderers/skyline-flutter`，由 `pnpm check:all` 静态守卫。 |
+| 编译核心与 HMR | :pill[增量 HMR 可用]{tone="good"} | `@tiny-devkit/compiler` 除全量 `compileMiniProgram`（pages/subPackages/`miniprogram_npm`/WXML→ProcGen/WXSS 作用域/Skyline `.fpcssb`/`chunks/`/`theme.json`/TS 类型检查）外，已落地 `createIncrementalCompiler` 内存依赖图，按 `style`/`template`/`script`/`full-reload` 分级驱动开发态热更新。 |
+| WXS | :pill[可用]{tone="good"} | 编译期 AST 转换、模块表、动态 WXS 绑定（`addWxsBinding`/`removeWxsBinding`）、descriptor、`change:prop` 和 rpx 750；模板表达式 WXS 跑在 service 线程，事件 handler 与 `change:prop` 跑在 render 独立 `wxsRuntime`，两侧模块状态隔离。 |
+| service runtime | :pill[可用]{tone="good"} | App/Page/Component、页面栈、5 个路由 API、14 项页面生命周期、7 项应用生命周期、`setData`、behaviors/observers/relations/generics/definitionFilter/pureDataPattern/traits、ADR-0035 权威树、二进制 `TSNO` v1 编码与三层组件级 HMR（`runtime.hmrApply`）；`App()` 注册无副作用，前后台事件归宿主 `event.global`。 |
+| WebView 渲染树 | :pill[可用]{tone="good"} | 宿主无模板 `TreeRenderer`（Web/iOS/Android 复用 `@tiny-devkit/host-web` 的 `createGlassRenderTree`）：解码二进制 `TSNO` 构建真实内置组件、无模板组件壳、slot 投影、shadow root、样式、布局、DOM、独立 WXS handler runtime、query、measure、IntersectionObserver 与 `inspectTree`。 |
+| Skyline 渲染 | :pill[三端落地]{tone="good"} | ADR-0036 与 ADR-0037 全链路二进制管线已落地：上游 `SkylineNativeBackend.applyOperationsBinary` 经纯 C ABI `tiny_skyline_page_apply_ops_binary` 零拷贝直通 `native/skyline-core`（含增量文本重排、Paragraph 缓存复用与 source-scoped 滚动帧），下游二进制 `RenderOp` v1 驱动 `renderers/skyline-flutter` 持久 `RenderSkylineBox` 树；已跑通 iOS、Android 与 Electron 桌面端三端，早期 DisplayList JSON / `apply_ops_json` 已全部删除。 |
+| Bridge 协议 | :pill[二进制零拷贝]{tone="good"} | 支持信封与帧、零拷贝二进制 `attachments`（Web `MessagePort` Transferable + HostCore 不透明透传）、可选 `TraceContext`、全局 `__TINY_HOST_BRIDGE__`（`send`/`sendSync`/`onFrame`）、握手、超时、批处理与 JSON 校验；旧 JSON `nodeOps` 路径已删除。 |
+| Web 宿主与 SDK | :pill[可用（0.x）]{tone="good"} | `@tiny-devkit/host-web` + `@tiny-devkit/web-sdk`（`tiny-web`）：提供 `mountTinyProgram`、149 个默认浏览器宿主 handler、1 槽空白帧预热池、Transferable 零拷贝传输、能力清单与严格 CSP 静态同源线程（`threads.baseUrl`），已通过 Chromium/Firefox/WebKit `pnpm sdk:web:check`。 |
+| iOS 宿主与 Tiny Explorer | :pill[可用]{tone="good"} | `tiny-ios` 根目录即 `TinyKit` Swift Package（`TinyProgram` / `TinyProgramView` / `RemoteProgramLoader`）+ Tiny Explorer：UniFFI HostCore、JSCore service（零拷贝 Skyline TypedArray FFI）、每页 WKWebView 预热池与同层输入、Flutter `SkylineRenderSurface`、VisionKit 扫码热预览、冷启 Perfetto 录制、121 个原生 handler 与 3 会话 LRU 保活。 |
+| Android 宿主与 Tiny Explorer | :pill[可用]{tone="good"} | `tiny-android` 提供 `:tinykit` Android Library 与 Compose Tiny Explorer：Google V8 11.0（JIT + 持久化 V8 Code Cache + 内嵌 Snapshot + C++ JNI）、统一 `libtiny_host_core_ffi.so`（UniFFI + Skyline C ABI）、`WebViewRenderPool` 预热池、Flutter Skyline Release AOT AAR、CameraX+ZXing 扫码、Spring 物理转场、Perfetto 录制与 18.12 MB Release APK。 |
+| 开发者工具 | :pill[全链路 DX]{tone="good"} | `tiny-devtool` 提供 `@tiny-devkit/cli`（`tiny build` / `tiny dev --lan` 二维码 / 双向 WS HMR / Perfetto 接收 / 薄 CDP 服务端）、Web 调试器（含 Perfetto 工具栏）与 Electron 混合桌面端调试器（`WebContentsView` + 无头 Flutter Skyline 二进制同步 + `DomHighLighter`）。 |
+| 内置组件 | :pill[较完整]{tone="good"} | 共享行为在 `@tiny-devkit/components-behaviors`；WebView 39 个标签在 `@tiny-devkit/components-web` 全部落地，WebView 与 Skyline 图标字体统一对齐 `style: v1` WeUI。video/audio/map/web-view 在浏览器侧仍是近似，editor/广告/直播/开放能力等约 20 个平台组件未支持。 |
 | 微信 API | :pill[范围 79.4%]{tone="good"} | 按 `pnpm api:coverage`：微信全部 499 个 API 中 349 个在范围内，已实现 **277 个（79.4%）**，语义加权 **72.5%**（A 135 / B 113 / C 24 + 5 项宿主扩展）。网络 18/18、缓存 14/14、画布 5/5、文件 4/4、WXML 2/2、Worker 1/1 全部到位；`wechat-demo` 154 个独立调用仅缺 15 个范围内 API。 |
-| 性能与稳定 | :pill[未量化]{tone="warn"} | 启动耗时、首屏、setData 体积、内存与长时运行仍缺少统一基准与 CI 回归门槛。 |
-| 测试与对拍 | :pill[全面覆盖]{tone="good"} | **970 个单元测试**（892 JS/TS + 78 Rust）、**85 个浏览器步骤**、11 个 WebView fixtures + `parity-demo`、微信 16 检查点 1:1 trace 对拍、button 44 组样式矩阵、iOS 模拟器与 Electron Skyline smoke。 |
+| 性能与基线 | :pill[真机已量化]{tone="good"} | iPhone 14 Pro Max（WebView 冷启 ~276 ms；Skyline 页打开 48–59 ms vs WebView 120–131 ms；`skyline.apply_ops_binary` 0.06 ms）与 Android OPPO R11s（V8 Code Cache HIT 77–79 ms、`eval 28 ms`；WebView 预热首帧 ~62–105 ms；Release APK 18.12 MB）已留档实测基线；CI 自动回归阈值门禁待补。 |
+| 测试与对拍 | :pill[全面覆盖]{tone="good"} | **1,014 个单元测试**（904 JS/TS + 87 Rust + 17 Swift + 6 Kotlin）、**85 个浏览器步骤**、11 个 WebView fixtures + `parity-demo`、微信 16 检查点 1:1 trace 对拍、button 44 组样式矩阵、iOS/Android 真机验证与 Electron Skyline smoke。 |
 
 ## 现在最影响使用的问题 {#gaps kicker="主要缺口"}
 
 按影响面排序，区分“范围外能力”与“当前需要继续补齐的缺口”：
 
 ::::cards
-:::card{tag="iOS API" tone="warn" title="iOS 原生平台 handler 与 WebGL 仍待补齐"}
-`@tiny-devkit/web-sdk` 已提供大部分浏览器侧默认 API（网络、缓存、文件、媒体选择、音频、Worker、Socket、传感器等）；iOS `HostCoreRuntime` 目前完整覆盖 storage/system/navigation/Canvas 2D，媒体/文件/原生扩展 API 与 WebGL 仍需补齐原生 handler。
+:::card{tag="移动端 API" tone="warn" title="iOS / Android 剩余原生 handler 与 WebGL 仍待补齐"}
+`@tiny-devkit/web-sdk` 已落地 149 个浏览器 handler；iOS 已实现 121 个（还缺 50 个，集中在媒体选择、本地文件、音视频录制、扫码、Worker 等）且 WebGL 尚未接入；Android 宿主在核心链路与性能跑通后，原生平台 API handler 覆盖度也需持续补齐。
 :::
 
 :::card{tag="组件" tone="warn" title="平台近似组件与未支持组件"}
@@ -56,8 +56,8 @@ order: 9
 范围内还余 72 个微信 API（主要集中在设备 22、界面 15、路由 14、媒体 10）；支付、开放接口、AI、广告、聊天工具及真实微信登录授权明确在当前宿主能力范围之外，需由接入方按业务通过 `api.handlers` 注入。
 :::
 
-:::card{tag="Skyline" tone="warn" title="Skyline P2 项尚未收尾"}
-ADR-0036 的核心与双端落地已完成，但桌面端 GPU/Metal 离屏后端、Android 宿主与跨平台截图对拍 CI 仍待后续迭代。
+:::card{tag="Skyline" tone="warn" title="桌面 GPU 离屏后端与跨端视觉回归 CI"}
+iOS、Android 与 Electron 桌面端三端 Skyline 均已跑通；但 `tiny-devtool/embedder` 的 GPU/Metal 离屏纹理路径，以及 `parity-demo` 跨端截图 diff 自动化门禁仍在后续迭代中。
 :::
 
 :::card{tag="组件语义" tone="warn" title="chaining API 与其余 wx:// behavior"}
@@ -68,38 +68,38 @@ generics、definitionFilter、pureDataPattern、trait behaviors、componentPlace
 `this.animate` / `clearAnimate` 已走 Web Animations API，支持多 step 和 scroll-driven 时序；`wx.createAnimation` 的 `bindtransitionend` 与复杂多 step 回调仍有简化。
 :::
 
-:::card{tag="页面" tone="warn" title="跨会话持久化与智能预下载"}
-分包按需加载、`preloadRule` 与独立分包入口已就位；跨浏览器会话或原生冷启动时的退出状态落盘策略，以及按网络条件的预下载策略仍由具体宿主决定。
+:::card{tag="构建与宿主" tone="warn" title="磁盘级增量构建缓存与浏览器沙盒边界"}
+开发态内存增量 HMR 已落地，但跨进程磁盘持久缓存尚未实现；Web 侧 service iframe 仍无 sandbox 属性，尚无细粒度能力协商与卸载钩子。
 :::
 
-:::card{tag="性能" tone="warn" title="没有性能基线与视觉回归"}
-启动、首屏、setData 批量耗时、大列表内存与跨端视觉截图 diff 尚未接入量化门槛。
+:::card{tag="回归门禁" tone="warn" title="真机性能与视觉回归尚未接入自动 CI"}
+iOS / Android 均已建立真机 Perfetto 与冷启基线，但自动化性能回归阈值、大列表长时内存监控与截图 diff 门禁仍待接入 CI。
 :::
 ::::
 
 ## 接下来先做什么 {#roadmap kicker="下一步"}
 
-基于当前已落地的多仓结构与 ADR-0035 / ADR-0036 成果，下一阶段的优先级聚焦在工程深化与多端补齐：
+在 8 仓库解耦、Android 宿主与 ADR-0037 全链路性能/DX 管线完成后，下一阶段的重点转向原生能力补齐与自动化门禁建设：
 
 ::::stack
-:::card{tag="P0" title="补齐 iOS 原生 API handler 与 WebGL"}
-完善 `tiny-ios` 在媒体选择、本地文件、网络/Socket、模态交互与 WebGL 上的原生实现，缩小 iOS 宿主与 Web SDK 的平台 handler 差距。
+:::card{tag="P0" title="补齐 iOS / Android 原生 API handler 与移动端 WebGL"}
+逐批补齐 iOS 剩余 50 个原生平台 handler（媒体/文件/语音/Worker）及 Android 原生平台 handler 对齐，并打通移动端 Canvas WebGL 能力。
 :::
 
-:::card{tag="P0" title="补齐剩余范围内 API 与近似组件"}
-逐批清零范围内剩余 72 个微信 API（重点路由/界面/媒体/设备），并提升 video/map/audio/web-view 与表单/焦点语义的还原度。
+:::card{tag="P0" title="清零剩余 72 个范围内微信 API 与近似组件"}
+按使用频次补齐范围内剩余微信 API（重点路由/界面/媒体/设备），并提升 video/map/audio/web-view 与表单/焦点语义的还原度。
 :::
 
-:::card{tag="P1" title="Skyline P2：桌面 GPU 后端、Android 宿主与对拍 CI"}
-为 `tiny-devtool/embedder` 引入 GPU/Metal 离屏纹理路径，基于同一份 `native/skyline-ffi` + `renderers/skyline-flutter` 扩展 Android 宿主，并把 `parity-demo` 跨端截图对比纳入自动化流程。
+:::card{tag="P1" title="Skyline 深化：桌面 GPU 离屏后端与跨端截图对拍 CI"}
+为 `tiny-devtool/embedder` 引入 GPU/Metal 离屏纹理合成路径，并把 `parity-demo` 在 WebView 与 iOS/Android/Desktop Skyline 间的像素/截图对比接入自动化回归。
 :::
 
-:::card{tag="P1" title="宿主加固与编译增量缓存"}
-评估浏览器 iframe sandbox 与能力协商机制，明确 close 卸载语义；为 `@tiny-devkit/compiler` 引入文件级增量依赖图与缓存，缩短大型项目 `tiny dev` 重建耗时。
+:::card{tag="P1" title="容器冷启再优化与宿主安全加固"}
+基于真机 Perfetto 基线推进 Service JSContext 预热与复杂 Skyline 页布局优化；评估 Web iframe sandbox 与能力协商机制，明确 `close()` 卸载语义；为编译器补齐跨进程磁盘持久缓存。
 :::
 
-:::card{tag="P2" title="性能基线与长时稳定性"}
-建立启动耗时、首屏渲染、大列表 `nodeOps` 吞吐、内存占用与长时运行基准，把回归阈值纳入 CI 门禁。
+:::card{tag="P2" title="自动化性能回归门禁与长时稳定性"}
+把已建立的冷启、首屏、`TSNO` 吞吐与长时内存基准接入持续回归流程，防止后续演进引入性能回退。
 :::
 ::::
 
@@ -117,7 +117,7 @@ generics、definitionFilter、pureDataPattern、trait behaviors、componentPlace
 :::
 
 :::card{title="不保留 legacy fallback"}
-架构替换后直接删除旧实现，不保留回退开关或第二套路径（如 ADR-0035 无模板镜像替换双模板求值、ADR-0036 二进制 `RenderOp` v1 替换 DisplayList JSON）。
+架构替换后直接删除旧实现，不保留回退开关或第二套路径（如 ADR-0035 无模板镜像、ADR-0036 二进制 `RenderOp` v1、ADR-0037 二进制 `TSNO` / `apply_ops_binary` / 双向 WS HMR 均已彻底删除旧路径）。
 :::
 
 :::card{title="所有宿主共用一个 manifest 与 glass-easel 入口"}
@@ -129,7 +129,7 @@ API 表由宿主组装后传入 `ServiceThreadOptions.apiHost`，canvas 与资�
 :::
 
 :::card{title="验收必须跑真实应用"}
-核心链路要用真实双线程、真实小程序编译产物、微信 1:1 对拍与多端宿主验收，不只靠 mock。
+核心链路要用真实双线程、真实小程序编译产物、微信 1:1 对拍与四端宿主实测验收，不只靠 mock。
 :::
 ::::
 
@@ -138,40 +138,28 @@ API 表由宿主组装后传入 `ServiceThreadOptions.apiHost`，canvas 与资�
 如果要改代码，建议先看边界，再看产物，最后看运行、协议与宿主。
 
 ::::cards{layout="three"}
-:::card{tag="架构" title="先看整体边界"}
-7 仓库拓扑、纯内核约束、ADR-0035 与 ADR-0036、启动流程和消息转发。
-
-[架构总览 →](#/architecture)
+:::card{tag="架构" title="先看整体边界" href="#/architecture" cta="架构总览"}
+8 仓库拓扑、纯内核约束、ADR-0035 / 0036 / 0037、启动流程和消息转发。
 :::
 
-:::card{tag="编译" title="再看产物"}
-`@tiny-devkit/compiler` 如何将 WXML、WXSS、TS、分包与 Skyline `.fpcssb` 编译为 manifest。
-
-[编译流程 →](#/compiler)
+:::card{tag="编译" title="再看产物" href="#/compiler" cta="编译流程"}
+`@tiny-devkit/compiler` 如何将 WXML、WXSS、TS、分包与 Skyline `.fpcssb` 编译为 manifest 与增量 HMR 补丁。
 :::
 
-:::card{tag="运行时" title="然后看执行"}
-双线程权威树、组件语义、WXS、内置组件分层、样式隔离和 canvas 注入。
-
-[运行时内核 →](#/runtime)
+:::card{tag="运行时" title="然后看执行" href="#/runtime" cta="运行时内核"}
+双线程权威树、二进制 `TSNO`、三层 HMR、组件语义、WXS、内置组件分层与样式隔离。
 :::
 
-:::card{tag="协议" title="协议是通信边界"}
-Bridge v1 消息格式、错误处理、tree 域与 Skyline C ABI 边界。
-
-[Bridge 协议 →](#/protocol)
+:::card{tag="协议" title="协议是通信边界" href="#/protocol" cta="Bridge 协议"}
+Bridge v1 消息格式、零拷贝二进制附件、`TraceContext`、tree 域与 Skyline C ABI 边界。
 :::
 
-:::card{tag="宿主" title="宿主负责接入环境"}
-`tiny-web`、`tiny-ios` 与 `tiny-devtool` 桌面端混合宿主的注入与接入步骤。
-
-[宿主适配 →](#/hosts)
+:::card{tag="宿主" title="宿主负责接入环境" href="#/hosts" cta="宿主适配"}
+Web、iOS、Android 与 Electron 桌面端四端宿主的注入、预热池与接入步骤。
 :::
 
-:::card{tag="测试" title="以实测数据为准"}
-970 个 JS/TS + Rust 单元测试、85 个浏览器步骤、微信 16 检查点 1:1 对拍与多端 Skyline smoke。
-
-[测试与验收 →](#/testing)
+:::card{tag="测试" title="以实测数据为准" href="#/testing" cta="测试与验收"}
+1,014 个跨语言单元测试、85 个浏览器步骤、微信 16 检查点对拍与 iOS/Android 真机性能基线。
 :::
 ::::
 

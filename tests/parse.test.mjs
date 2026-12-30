@@ -38,13 +38,13 @@ test('protocol page keeps its structure', async () => {
   )
   assert.equal(doc.meta.nav.length, 11)
   assert.deepEqual(doc.meta.nav[0], ['role', '职责'])
-  assert.deepEqual(doc.meta.stats, [['1', '协议版本'], ['4', '消息类型'], ['7', '在用消息域'], ['30s', '默认调用超时']])
+  assert.deepEqual(doc.meta.stats, [['1', '协议版本'], ['5', '消息类型'], ['8', '在用消息域'], ['30s', '默认调用超时']])
 
   const children = doc.blocks.flatMap((block) => block.children)
   const tables = children.filter((child) => child.type === 'table')
   assert.equal(tables.length, 6)
   const catalog = tables.find((table) => table.head[0][0]?.value === 'Domain')
-  assert.equal(catalog.rows.length, 40)
+  assert.equal(catalog.rows.length, 43)
 
   const sequence = children.find((child) => child.type === 'sequence')
   assert.equal(sequence.steps.length, 6)
@@ -119,9 +119,31 @@ test('rejects ragged tables', () => {
   )
 })
 
-test('cards accept the three-column layout', () => {
+test('cards accept the three-column and four-column layouts', () => {
   const doc = parse('## 标题一 {#one}\n\n::::cards{layout="three"}\n:::card{title="A"}\n内容\n:::\n::::\n')
   assert.equal(doc.blocks[0].children[0].layout, 'three')
+
+  const four = parse('## 标题一 {#one}\n\n::::cards{layout="four"}\n:::card{title="A" href="#/hosts" cta="查看"}\n内容\n:::\n::::\n')
+  assert.equal(four.blocks[0].children[0].layout, 'four')
+  assert.equal(four.blocks[0].children[0].children[0].href, '#/hosts')
+  assert.equal(four.blocks[0].children[0].children[0].cta, '查看')
+})
+
+test('tabs and showcase directives parse cleanly', () => {
+  const doc = parse(
+    '## 标题一 {#one}\n\n::::tabs\n:::tab{label="Web" badge="TS"}\n说明\n:::\n::::\n\n::::showcase{badge="Live" title="体验" cta="打开" href="#/debugger"}\n内容\n::::\n',
+  )
+  const [tabs, showcase] = doc.blocks[0].children
+  assert.equal(tabs.type, 'tabs')
+  assert.equal(tabs.children[0].label, 'Web')
+  assert.equal(tabs.children[0].badge, 'TS')
+  assert.equal(showcase.type, 'showcase')
+  assert.equal(showcase.href, '#/debugger')
+})
+
+test('rejects invalid tabs structure', () => {
+  assert.match(rejection('## 标题一 {#one}\n\n::::tabs\n纯文本\n::::\n'), /只能放 :::tab/)
+  assert.match(rejection('## 标题一 {#one}\n\n::::tabs\n:::tab\n缺少标签\n:::\n::::\n'), /缺少 label/)
 })
 
 test('rejects unknown card layouts', () => {
