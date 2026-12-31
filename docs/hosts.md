@@ -3,7 +3,7 @@ title: '引擎不依赖环境，'
 highlight: '运行环境由宿主提供'
 eyebrow: '宿主适配'
 lede: >-
-  `tiny-devkit/tiny` 是完全宿主无关的核心引擎；Web、iOS、Android 与 Electron 桌面端宿主均位于独立仓库。`@tiny-devkit/host-web` 与 `@tiny-devkit/web-sdk`（`tiny-web`）提供浏览器线程、Transferable 零拷贝 `TSNO`、预热池与严格 CSP 嵌入；`tiny-ios` 提供 `TinyKit` Swift Package 与 Tiny Explorer；`tiny-android` 提供基于 Jetpack Compose、Google V8 11.0（JIT + Code Cache）、WebView 预热池与 Flutter Skyline AAR 的 `TinyKit` Android Library；`tiny-devtool` 提供 CLI（WS HMR / `--lan` 二维码 / CDP）、Web 调试器与 Electron 混合桌面端工具。
+  `tiny-devkit/tiny` 是完全宿主无关的核心引擎（含组件无关的 `@tiny-devkit/renderer-webview` 与 `renderers/skyline-flutter`）；`tiny-devkit/tiny-host` 提供跨端统一的宿主组合层（`@tiny-devkit/host-kit`）与移动端通用胶水（`@tiny-devkit/host-native`）；Web、iOS、Android 与 Electron 桌面端宿主均位于独立仓库，按统一契约注入平台能力。`@tiny-devkit/host-web` 与 `@tiny-devkit/web-sdk`（`tiny-web`）提供浏览器线程、Transferable 零拷贝 `TSNO`、预热池与严格 CSP 嵌入；`tiny-ios` 与 `tiny-android` 仅依赖 `@tiny-devkit/host-native`，完整支持 WebView 与 Flutter Skyline 双渲染器及 Canvas 2D / WebGL 1.0。
 stats:
   - ['4', '端侧宿主仓库']
   - ['1', 'service 逻辑线程']
@@ -27,28 +27,34 @@ order: 6
 | 层 | 入口与仓库 | 环境假设 | 职责 |
 | --- | --- | --- | --- |
 | 内核编排 | `WasmBrowserHost` / `HostCoreRuntime`（Rust `host-core`） | 适配器持有 WebView/iframe；HostCore 不依赖 DOM | 一条 service 连接、每页一条 render 连接、二进制 `TSNO` 透传、Perfetto `TraceCollector`、平台 handler、诊断通道与启动顺序 |
-| 线程启动 | `bootServiceEntry` / `bootRenderEntry`（`tiny-web/host`） | service 需要 JS 全局；render 需要 `TreeRenderer` | service 加载 templates 并创建逻辑树；render 消费二进制 `TSNO` tree flow/patch；canvas 和资源由宿主注入 |
-| Web 宿主适配 | `@tiny-devkit/host-web`（`tiny-web`） | window、iframe/WebView、MessageChannel、document | iframe/WebView 线程入口、1 槽空白帧预热池、Transferable 零拷贝附件传输、DOM 渲染树、DOM canvas、资源 URL |
+| 标准宿主组合层 | `@tiny-devkit/host-kit`（`tiny-host`） | `./service` 纯 JS（无 DOM）；`./webview` 需要 DOM | 跨端统一的 `bootHostService`（装配 bridge/api/runtime/GlobalEventHub）与 `bootHostWebView`（唯一组合 `renderer-webview` + `components-web` + 生命周期桥） |
+| 移动端通用胶水 | `@tiny-devkit/host-native`（`tiny-host`） | JSCore / V8 + 原生 WebView / Skyline | 基于 `@tiny-devkit/host-kit` 提供 `startNativeService`、shims、Remote Canvas 2D / WebGL 1.0 录制与回放、`mountNativeWebViewPage`、预热池与共享 `./vite` preset |
+| Web 宿主适配 | `@tiny-devkit/host-web`（`tiny-web`） | window、iframe/MessageChannel、document | 基于 `@tiny-devkit/host-kit` 提供 `WasmBrowserHost`、1 槽空白帧预热池、Transferable 零拷贝附件传输、OffscreenCanvas 与浏览器平台 API handlers |
 | 公开 Web SDK | `@tiny-devkit/web-sdk`（`tiny-web`） | 浏览器 / DOM | `mountTinyProgram`：程序生命周期、默认宿主 API、产物加载、能力清单、内嵌或严格 CSP 静态同源线程 |
-| 公开 iOS SDK | `TinyKit` Swift Package（`tiny-ios`） | iOS 16+ / UIKit / SwiftUI | `TinyProgram` / `TinyProgramView` + `RemoteProgramLoader`（Tiny Explorer）：UniFFI HostCore、JSCore service、每页 WKWebView 预热池、`SkylineRenderSurface`（Flutter）、VisionKit 扫码与原生同层输入 |
-| 公开 Android SDK | `TinyKit` Android Library（`tiny-android`） | Android 8.1+ (API 27+) / Jetpack Compose | `TinyProgram` / `TinyProgramView` + Tiny Explorer：统一 `libtiny_host_core_ffi.so`（UniFFI + Skyline C ABI）、Google V8 11.0（JIT + Code Cache + C++ JNI）、`WebViewRenderPool` 预热池、`FlutterEngineGroup` Skyline Release AOT AAR、CameraX+ZXing 扫码与 Spring 物理转场 |
+| 公开 iOS SDK | `TinyKit` Swift Package（`tiny-ios`） | iOS 16+ / UIKit / SwiftUI | `TinyProgram` / `TinyProgramView` + `RemoteProgramLoader`（Tiny Explorer）：UniFFI HostCore、JSCore service、每页 WKWebView 预热池、`SkylineRenderSurface`（Flutter）、WebView/Skyline WebGL 1.0、VisionKit 扫码与原生同层输入；JS 侧仅依赖 `@tiny-devkit/host-native` |
+| 公开 Android SDK | `TinyKit` Android Library（`tiny-android`） | Android 8.1+ (API 27+) / Jetpack Compose | `TinyProgram` / `TinyProgramView` + Tiny Explorer：统一 `libtiny_host_core_ffi.so`（UniFFI + Skyline C ABI）、Google V8 11.0（JIT + Code Cache + C++ JNI）、`WebViewRenderPool` 预热池、`FlutterEngineGroup` Skyline Release AOT AAR、WebView/Skyline WebGL 1.0、CameraX+ZXing 扫码与 Spring 物理转场；JS 侧仅依赖 `@tiny-devkit/host-native` |
 | 桌面端混合宿主 | `@tiny-devkit/devtool-desktop` + `embedder`（`tiny-devtool`） | Electron + `libflutter_engine` | WebView 页走独立 `WebContentsView`，Skyline 页走 `utilityProcess` + 无头 `flutter_embedder.h` → 双缓冲 `"TSFM"` 共享内存 → WebGL `<canvas>`，并支持二进制 Skyline FFI 同步 |
-| 内置组件 | `components/{behaviors,web,skyline}`（`tiny`） | 渲染器专属（DOM / Skyline） | WebView 与 Skyline 共享 behaviors；各自实现内置组件模板、状态类与默认样式（图标统一对齐 `style: v1` WeUI） |
+| 渲染器与内置组件 | `renderers/{webview,skyline-flutter}` · `components/{behaviors,web,skyline}`（`tiny`） | 渲染器与组件库平级解耦 | `renderer-webview` 经 `WebViewBuiltinComponentProvider` 注入组件；`components-skyline` 经 `BuiltinComponentProvider` 注入；图标统一对齐 `style: v1` WeUI |
 | 宿主 API | `@tiny-devkit/web-sdk` · `tiny-ios` · `tiny-android` | 应用/平台自己的环境 | network、clipboard、toast、modal、storage 等 handler 由平台显式提供；未实现必须诚实返回 `<method>:fail`，不得伪造 `:ok` |
 
 ```text
 应用外壳（接入方页面 / tiny-tests/host / tiny-devtool / iOS & Android Tiny Explorer）
               |
               v
-宿主适配仓库（tiny-web · tiny-ios · tiny-android · tiny-devtool）
+平台宿主仓库（tiny-web · tiny-ios · tiny-android · tiny-devtool）
   Web:     @tiny-devkit/web-sdk -> @tiny-devkit/host-web -> WasmBrowserHost
-  iOS:     TinyKit (SwiftPM) -> HostCoreRuntime (UniFFI) -> WKWebView / Flutter Skyline
-  Android: TinyKit (Gradle)  -> HostCoreRuntime (UniFFI JNA + V8 11.0) -> WebView / Flutter Skyline
+  iOS:     TinyKit (SwiftPM) -> @tiny-devkit/host-ios (thin) + HostCoreRuntime (UniFFI)
+  Android: TinyKit (Gradle)  -> @tiny-devkit/host-android (thin) + HostCoreRuntime (UniFFI JNA + V8 11.0)
   Desktop: @tiny-devkit/devtool-desktop -> WebContentsView / desktop-skyline-embedder
               |
+              v
+标准宿主组合层（tiny-devkit/tiny-host）
+  @tiny-devkit/host-kit    (bootHostService + bootHostWebView: 唯一组合 renderer-webview + components-web)
+  @tiny-devkit/host-native (startNativeService + mountNativeWebViewPage + Remote Canvas/WebGL + vite preset)
+              |
               v  注入：connection · TreeRenderer / SkylineNativeBackend · apiHost · canvas · resolveAssetUrl
-tiny-devkit/tiny（纯核心引擎）
-  packages/runtime · packages/api · packages/bridge · components/* · native/* · renderers/skyline-flutter
+tiny-devkit/tiny（纯核心引擎，渲染器与组件库平级解耦）
+  packages/{runtime,api,bridge,...} · components/* · renderers/{webview,skyline-flutter} · native/*
 ```
 
 :::callout{title="浏览器只是其中一种适配"}
@@ -73,11 +79,11 @@ Web 端使用 `WasmBrowserHost`；runtime 单测通过内存 transport 启动 se
 :::
 
 :::card{tag="Web 宿主" tone="violet" title="tiny-web（host + sdk）"}
-`@tiny-devkit/host-web` 负责 iframe/WebView 线程入口、1 槽空白帧预热池、Transferable 零拷贝传输、DOM 渲染树、OffscreenCanvas handoff 与资源 URL 规则；`@tiny-devkit/web-sdk` 在其上封装 `mountTinyProgram` 与默认 Web 宿主 API。
+`@tiny-devkit/host-web` 消费 `@tiny-devkit/host-kit`，专注浏览器平台实现：iframe/MessagePort、1 槽空白帧预热池、Transferable 零拷贝传输、`WasmBrowserHost`、OffscreenCanvas handoff 与浏览器平台 API handlers；`@tiny-devkit/web-sdk` 在其上封装 `mountTinyProgram`。
 :::
 
-:::card{tag="移动原生宿主" tone="violet" title="tiny-ios & tiny-android"}
-iOS（JSCore + WKWebView + Flutter）与 Android（Google V8 11.0 JIT/Code Cache + Android WebView 预热池 + Flutter Release AOT AAR）均通过 UniFFI 复用同一份 Rust HostCore 与 `native/skyline-ffi` + `renderers/skyline-flutter`。
+:::card{tag="宿主组合与移动原生" tone="violet" title="tiny-host + tiny-ios / tiny-android"}
+`tiny-host` 提供 `@tiny-devkit/host-kit`（统一装配）与 `@tiny-devkit/host-native`（shims、Remote Canvas 2D / WebGL 1.0、WebView 挂载与共享 Vite preset，带编译期与静态 Realm 隔离）；iOS 与 Android 前端包均只依赖 `@tiny-devkit/host-native`，原生侧通过 UniFFI 复用同一份 Rust HostCore 与 `native/skyline-ffi` + `renderers/skyline-flutter`。
 :::
 
 :::card{tag="结果" title="真正的多端可移植性"}
@@ -163,7 +169,7 @@ service 和 render 都不读取 URL，也不读取全局 manifest；所有输入
 
 宿主平台事件通过 HostCore 的 `emitEvent` 进入 service（`event.global`）。浏览器已接 `visibilitychange`（`appShow`/`appHide`）和 online/offline（`networkStatusChange`），iOS 接 `scenePhase` 与 `NWPathMonitor`，Android 接 Activity/Lifecycle 回调与系统网络状态。
 
-按 ADR-0035 与 ADR-0037，WebView 侧 render 线程不再加载用户 `templates.js`；内置组件由渲染树工厂（Web 侧 `createGlassRenderTree`）直接调用 `@tiny-devkit/components-web` 创建，用户节点树由 service 经 `tree.flow` / `tree.patch` 的二进制 `TSNO` 附件驱动。
+按 ADR-0035、ADR-0037 与 ADR-0038，WebView 侧 render 线程不再加载用户 `templates.js`；组件无关的渲染树由 `tiny/renderers/webview` 提供，内置组件由 `@tiny-devkit/components-web` 的 `createWebBuiltinComponentProvider()` 经 `@tiny-devkit/host-kit/webview` 组合注入，用户节点树由 service 经 `tree.flow` / `tree.patch` 的二进制 `TSNO` 附件驱动。
 
 | `TreeThreadOptions` / `RenderEntryOptions` | 用途 | 是否必需 |
 | --- | --- | --- |
@@ -202,11 +208,11 @@ HostCore 把 `api.*` 调用交给平台适配器；浏览器实现由 `@tiny-dev
 
 ::::split
 :::card{tag="renderer" title="TreeRenderer / SkylineNativeBackend"}
-WebView 侧注入 `TreeRenderer`（`createGlassRenderTree`）；Skyline 客户端（iOS / Android / Electron 桌面端）对接 `SkylineNativeBackend.applyOperationsBinary`、`native/skyline-ffi` 与 `renderers/skyline-flutter`。
+WebView 侧通过 `@tiny-devkit/host-kit/webview` 组合 `@tiny-devkit/renderer-webview` 与 `@tiny-devkit/components-web`；Skyline 客户端（iOS / Android / Electron 桌面端）对接 `SkylineNativeBackend.applyOperationsBinary`、`native/skyline-ffi` 与 `renderers/skyline-flutter`。
 :::
 
 :::card{tag="canvas" title="ServiceCanvasAdapter"}
-api 通过 `createLegacyCanvasContext` / `acquireCanvasNode` 拿到同步 canvas 句柄；页面销毁时 runtime 调 `onPageRelease` 回收。浏览器走 OffscreenCanvas handoff；iOS 走 service 命令录制 + WKWebView 回放（`measureText` 走 CoreText 同步桥）。
+api 通过 `createLegacyCanvasContext` / `acquireCanvasNode` 拿到同步 canvas 句柄（含 `requestAnimationFrame` / `cancelAnimationFrame`）；页面销毁时 runtime 调 `onPageRelease` 回收。浏览器走 OffscreenCanvas handoff；iOS/Android 复用 `@tiny-devkit/host-native` 的 Canvas 2D / WebGL 1.0 远程命令录制与回放（iOS `measureText` 走 CoreText 同步桥，Skyline WebGL 走原生 OpenGL ES / Accelerate vImage 呈现）。
 :::
 
 :::card{tag="资源" title="resolveAssetUrl"}
@@ -278,7 +284,7 @@ Web 侧 service iframe 只是视觉上隐藏，没有 sandbox 属性，隔离依
 :::
 
 :::card{tag="mobile" tone="warn" title="iOS / Android 原生平台 handler 仍在补齐"}
-iOS 已落地 121 个宿主 handler（剩余 50 个集中在媒体/文件/语音/Worker 等），WebGL 仍待补齐；Android 已跑通 V8 11.0 + WebView + Flutter Skyline + Tiny Explorer 与真机基准，原生平台 API handler 覆盖度正持续向 Web/iOS 对齐。
+iOS 与 Android 均已打通 WebView / Skyline 双渲染器与 Canvas 2D / WebGL 1.0，并通过 `@tiny-devkit/host-native` 共享前端胶水；iOS 已落地 121 个原生宿主 handler（剩余 50 个集中在媒体/文件/语音/Worker 等），Android 原生平台 API handler 覆盖度正持续向 Web/iOS 对齐。
 :::
 ::::
 

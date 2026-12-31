@@ -374,8 +374,8 @@ export type TreeRenderer = {
 完整签名和可选字段见 `tiny/packages/runtime/src/render/thread.ts`。
 
 ::::cards{layout="three"}
-:::card{tag="WebView" title="createGlassRenderTree"}
-`@tiny-devkit/host-web`（`tiny-web`）的 DOM 渲染树注册真实 `tiny-*` 内置组件，维护 slot、shadow root、class/scope、样式和 DOM；内置组件定义和默认样式来自 `@tiny-devkit/components-web`。iOS 的 WKWebView 页复用同一渲染入口。
+:::card{tag="WebView" title="@tiny-devkit/renderer-webview"}
+`tiny/renderers/webview` 提供组件无关的 DOM 渲染树、事件合成器与页面生命周期桥，通过 `WebViewBuiltinComponentProvider` 注入 `@tiny-devkit/components-web` 的 `tiny-*` 内置组件与默认样式；由 `@tiny-devkit/host-kit/webview` 统一组合后供 Web、iOS WKWebView 与 Android WebView 复用。
 :::
 
 :::card{tag="Skyline" title="Flutter RenderSkylineBox"}
@@ -412,7 +412,7 @@ Skyline 内置组件定义、默认 UA 样式（对齐 `WASkylineStyle.css`）�
 | input / textarea / picker | value、focus、confirm、selection、composition；picker 列和值 | WebView DOM / iOS 同层 `NativeSameLayerHost` / Skyline `EditableText` |
 | checkbox / radio / switch / slider | checked/disabled/value/color；change/checkboxstate；group change | 共享 `group`/`item` behavior + 渲染器原生样式 |
 | scroll-view / swiper | scrollX/Y、scrollTop/Left、refresher、drag/scroll；swiper change/transition | WebView CSS overflow + 监听；Skyline Flutter Sliver / `GestureArena` |
-| progress / canvas | percent/showInfo/active；canvas-id、2D/WebGL、rAF、createImage、touch | WebView OffscreenCanvas handoff；iOS display-list 回放 |
+| progress / canvas | percent/showInfo/active；canvas-id、2D/WebGL 1.0、rAF、createImage、touch | WebView OffscreenCanvas handoff；iOS/Android 复用 `@tiny-devkit/host-native` 远程录制回放（WebView & Skyline WebGL 1.0 全线落地） |
 
 :::callout{title="不是完整微信组件库" tone="warn"}
 39 个目标 WebView 标签已落地（`parity-demo` 覆盖 30 组原子用例），但 video/audio/map/web-view 在浏览器侧仍是近似实现；editor、广告、直播、开放能力等约 20 个平台组件仍不在当前范围。

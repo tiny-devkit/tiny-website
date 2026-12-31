@@ -3,13 +3,13 @@ title: '一个纯内核，'
 highlight: '单权威树，任意宿主'
 eyebrow: '架构'
 lede: >-
-  Tiny 的内核只有一份：`tiny-devkit/tiny` 保持绝对宿主无关，Web、iOS、Android、Electron 桌面端与测试宿主全部位于独立仓库并共享同一份内核，环境能力全部从边界注入。按 ADR-0035，service 线程的 glass-easel 树是用户页面与组件 WXML 的唯一权威树，WebView 侧 render 线程是无用户模板的节点镜像；按 ADR-0036，Skyline 客户端页面通过 Rust `skyline-core`、纯 C ABI（`skyline-ffi`）与跨端 Flutter 持久 `RenderObject` 树渲染；按 ADR-0037，节点操作流统一采用紧凑二进制 `TSNO` v1 零拷贝传输，并贯通全链路 Perfetto 追踪、页面帧预热池与三层组件级 HMR。
+  Tiny 的内核只有一份：`tiny-devkit/tiny` 保持绝对宿主无关，组件无关的 WebView/Skyline 渲染层与组件库平级解耦；`tiny-devkit/tiny-host` 提供跨端统一的宿主组合层（`@tiny-devkit/host-kit` + `@tiny-devkit/host-native`）；Web、iOS、Android、Electron 桌面端与测试宿主全部位于独立仓库并按边界注入平台能力。按 ADR-0035 / ADR-0036 / ADR-0037 / ADR-0038，service 权威树、二进制 `TSNO` 零拷贝、Flutter Skyline 与三层宿主组合体系已形成完整闭环。
 stats:
-  - ['8', '生态仓库']
-  - ['14', '核心包']
+  - ['9', '生态仓库']
+  - ['15', '核心包']
   - ['4', '多端宿主形态']
   - ['0', '内核中的宿主全局']
-description: 'Tiny 小程序引擎的架构：8 仓库分层、纯内核约束、ADR-0035 单权威树与节点镜像、ADR-0036 Skyline 架构、ADR-0037 二进制 TSNO 与可观测管线、启动握手和状态归属。'
+description: 'Tiny 小程序引擎的架构：9 仓库分层、纯内核约束、ADR-0035 单权威树与节点镜像、ADR-0036 Skyline 架构、ADR-0037 二进制 TSNO 与可观测管线、ADR-0038 渲染与宿主组合层解耦。'
 name: '架构'
 pageTitle: '架构 · Tiny 小程序引擎'
 order: 2
@@ -17,17 +17,18 @@ order: 2
 
 ## 多仓库生态分工 {#repos kicker="仓库拓扑"}
 
-为了在物理边界上锁死“内核不反向依赖宿主与工具”，Tiny 按职责拆分为 `tiny-devkit` 组织下的 8 个仓库；本地跨仓联调由 `tiny-devkit/workspace` 以 pnpm meta-workspace 串联（无 git submodule）：
+为了在物理边界上锁死“内核不反向依赖宿主与工具”，Tiny 按职责拆分为 `tiny-devkit` 组织下的 9 个仓库；本地跨仓联调由 `tiny-devkit/workspace` 以 pnpm meta-workspace 串联（无 git submodule）：
 
 | 仓库 | 定位 | 主要目录与包 |
 | --- | --- | --- |
 | `tiny-devkit/workspace` | 本地 meta-workspace | 跨仓一键拉取（`pnpm bootstrap`）、全局构建/测试脚本与共享 `.agents/skills/` |
-| `tiny-devkit/tiny` | 宿主无关核心引擎 | `packages/*`（9 个核心包）、`components/*`（behaviors/web/skyline）、`native/*`（6 个 Rust crate + 2 个 WASM 包）、`renderers/skyline-flutter` |
-| `tiny-devkit/tiny-web` | Web 宿主与嵌入 SDK | `host`（`@tiny-devkit/host-web`）、`sdk`（`@tiny-devkit/web-sdk`）、`examples/web-embed` |
-| `tiny-devkit/tiny-ios` | iOS 原生宿主与 SDK | 根目录 `TinyKit` Swift Package、`TinyHost`（Tiny Explorer）、`host`（`@tiny-devkit/host-ios`）、`docs/perf-baseline.md` |
-| `tiny-devkit/tiny-android` | Android 原生宿主与 SDK | `tinykit` Android Library（V8 11.0 + WebView + Flutter Skyline AAR）、`app`（Compose Tiny Explorer）、`host`（`@tiny-devkit/host-android`）、`docs/benchmarks.md` |
+| `tiny-devkit/tiny` | 宿主无关核心引擎 | `packages/*`（9 个核心包）、`components/*`（behaviors/web/skyline）、`renderers/*`（`webview` / `skyline-flutter`）、`native/*`（6 个 Rust crate + 2 个 WASM 包） |
+| `tiny-devkit/tiny-host` | 标准宿主组合层 | `packages/host-kit`（`@tiny-devkit/host-kit` 跨端 Service/WebView 组合入口）、`packages/host-native`（`@tiny-devkit/host-native` 移动端通用桥接、Remote Canvas/WebGL 与 Vite preset） |
+| `tiny-devkit/tiny-web` | Web 宿主与嵌入 SDK | `host`（`@tiny-devkit/host-web`，消费 `@tiny-devkit/host-kit`）、`sdk`（`@tiny-devkit/web-sdk`）、`examples/web-embed` |
+| `tiny-devkit/tiny-ios` | iOS 原生宿主与 SDK | 根目录 `TinyKit` Swift Package、`TinyHost`（Tiny Explorer）、`host`（`@tiny-devkit/host-ios`，仅依赖 `@tiny-devkit/host-native`）、`docs/perf-baseline.md` |
+| `tiny-devkit/tiny-android` | Android 原生宿主与 SDK | `tinykit` Android Library（V8 11.0 + WebView + Flutter Skyline AAR）、`app`（Compose Tiny Explorer）、`host`（`@tiny-devkit/host-android`，仅依赖 `@tiny-devkit/host-native`）、`docs/benchmarks.md` |
 | `tiny-devkit/tiny-devtool` | 开发者工具 | `cli`（`@tiny-devkit/cli`，含 WS HMR / `--lan` 二维码 / CDP）、`simulator`、`web`（Web 调试器）、`desktop`（Electron 混合调试器）、`embedder`（桌面 Skyline N-API 嵌入器） |
-| `tiny-devkit/tiny-tests` | 验收与对拍套件 | 11 个 WebView fixtures（`apps/` + `e2e/`）、`parity-demo/` 双渲染基准、无 UI 测试宿主 `host/` 与 Playwright 验收脚本 |
+| `tiny-devkit/tiny-tests` | 验收与对拍套件 | 11 个 WebView fixtures（`apps/` + `e2e/`）、`parity-demo/` 双渲染基准（含 Canvas 2D & WebGL 1.0）、无 UI 测试宿主 `host/` 与 Playwright 验收脚本 |
 | `tiny-devkit/tiny-website` | 官网、技术拆解与在线体验 | `docs/*.md` 预渲染站点与内嵌 `dist/devtool/` 在线调试器 |
 
 ## 内核绝对纯粹 {#purity kicker="内核约束"}
@@ -67,7 +68,7 @@ Tiny 守住一条硬边界：`tiny-devkit/tiny` 只包含宿主无关的核心�
 | --- | --- | --- | --- | --- |
 | `connection` | 在 transport 上创建的连接 | `BridgeConnection`（支持二进制附件） | MessageChannel + Transferable | JSCore / V8 C++ JNI message handler |
 | `manifest` 与 loader | 产物与加载方式 | 只读 manifest、templates、styles | 静态资源 / 增量 HMR 资产 | 本地打包产物或 `RemoteProgramLoader` 远程缓存 |
-| `TreeRenderer` / Skyline 后端 | 真实组件树或原生渲染桥 | 渲染契约 / `SkylineNativeBackend` | `createGlassRenderTree` | 每页 WKWebView / Android WebView / Flutter Skyline |
+| `TreeRenderer` / Skyline 后端 | 真实组件树或原生渲染桥 | 渲染契约 / `SkylineNativeBackend` | `@tiny-devkit/host-kit/webview`（`renderer-webview` + `components-web`） | `@tiny-devkit/host-native`（WKWebView / Android WebView / Flutter Skyline） |
 | `apiHost` | API 表（含宿主扩展） | `MiniProgramApiHost`（不透明表） | `@tiny-devkit/api` + 窗口设备信息 + canvas/asset/sync | `@tiny-devkit/api` + 原生菜单胶囊、性能 + canvas/asset/sync |
 | `onPageRelease` | 页面销毁后的资源回收 | `(pageId) => void` | 释放 canvas 节点 | 释放 display-list / Skyline 页 |
 
@@ -89,7 +90,8 @@ canvas 和 `resolveAssetUrl` 只进入 `@tiny-devkit/api` 的 context；同步�
 | api | 微信兼容 `wx.*` API 表、`GlobalEventHub` 与宿主契约（`ApiContext` / `HostApiHandlers`） | 宿主平台实现、runtime 内核状态 | `tiny/packages/api` |
 | bridge | 消息信封和帧、零拷贝二进制 `attachments`、轻量 `TraceContext`、transport、调用与回复、同步调用、批处理、超时和 JSON 校验 | wx API 语义、渲染指令、页面状态 | `tiny/packages/bridge` |
 | components | 共享 behaviors、WebView DOM 内置组件、Skyline 内置组件定义与 UA 样式（WebView 与 Skyline 图标统一对齐 `style: v1` WeUI） | 线程启动、宿主路由与 API 实现 | `tiny/components/{behaviors,web,skyline}` |
-| native & renderers | Rust HostCore（WASM/UniFFI + Perfetto `TraceCollector`）、Rust Skyline Core + 纯 C ABI、跨端 Flutter Skyline 渲染层 | 平台外壳与具体应用 UI | `tiny/native/*` · `tiny/renderers/skyline-flutter` |
+| native & renderers | 组件无关的 WebView DOM 渲染层（`@tiny-devkit/renderer-webview`）、Rust HostCore（WASM/UniFFI + Perfetto `TraceCollector`）、Rust Skyline Core + 纯 C ABI、跨端 Flutter Skyline 渲染层 | 内置组件实现、平台外壳与具体应用 UI | `tiny/renderers/{webview,skyline-flutter}` · `tiny/native/*` |
+| host composition | 跨端标准 Service/WebView 组合入口（`@tiny-devkit/host-kit`，唯一组合 `renderer-webview` + `components-web`）与移动端通用桥接胶水（`@tiny-devkit/host-native`，含 Remote Canvas 2D / WebGL 1.0 与共享 Vite preset） | 浏览器/iOS/Android 具体平台 API 实现与原生产物 | `tiny-host/packages/{host-kit,host-native}` |
 | hosts & tooling | 线程和 transport、预热池与启动流程、宿主 API、渲染容器、canvas、资源 URL、Web/桌面调试器、iOS/Android Tiny Explorer、WS HMR 与 CDP 适配 | 页面栈、业务 data、observer、relations 和事件回调 | `tiny-web` · `tiny-ios` · `tiny-android` · `tiny-devtool` · `tiny-tests` |
 
 :::callout{title="页面状态只在 service"}
@@ -172,14 +174,14 @@ glass-easel 不是完整的小程序 SDK。它负责组件、模板、数据绑�
 
 ## 依赖只能向内 {#dependencies kicker="依赖关系"}
 
-这是当前 8 仓库生态的真实依赖。核心仓库 `tiny-devkit/tiny` 严禁依赖任何宿主、SDK、CLI、测试或站点；下游仓库反过来依赖核心包。
+这是当前 9 仓库生态的真实依赖。核心仓库 `tiny-devkit/tiny` 严禁依赖任何宿主、SDK、CLI、测试或站点；渲染层（`renderers/*`）与组件库（`components/*`）严格平级互不依赖，统一由 `tiny-devkit/tiny-host` 在组合层装配。
 
 | 包或应用 | 所属仓库 | 依赖 | 作用 |
 | --- | --- | --- | --- |
-| `@tiny-devkit/manifest` | `tiny` | 无 | 产物、诊断类型和固定引擎命名；ESM/CJS 双入口 |
+| `@tiny-devkit/manifest` | `tiny` | 无 | 产物、诊断类型、动画样式转换（`animationToStyle`）和固定引擎命名；ESM/CJS 双入口 |
 | `@tiny-devkit/css-units` | `tiny` | 无 | 编译器和 WXS 共用的 rpx→vw 转换 |
 | `@tiny-devkit/wxs-runtime` | `tiny` | 无 | WXS 模块加载、transform 和值语义内核 |
-| `@tiny-devkit/bridge` | `tiny` | 无 | 协议、二进制附件帧、`TraceContext`、transport、同步调用、批处理和错误 |
+| `@tiny-devkit/bridge` | `tiny` | 无 | 协议、二进制附件帧、`TraceContext`、transport、同步调用（含 `answerSyncFrame`）、批处理和错误 |
 | `@tiny-devkit/api` | `tiny` | bridge · manifest | 微信兼容 `wx.*` 表、`GlobalEventHub` 与宿主契约（不导入 runtime） |
 | `@tiny-devkit/template-compiler` | `tiny` | manifest · acorn · magic-string | WXML → ProcGen / WXS transform |
 | `@tiny-devkit/stylesheet-compiler` | `tiny` | manifest · css-units · postcss | WXSS → 普通/低优先级 CSS |
@@ -187,13 +189,16 @@ glass-easel 不是完整的小程序 SDK。它负责组件、模板、数据绑�
 | `@tiny-devkit/compiler` | `tiny` | manifest · template-compiler · stylesheet-compiler · skyline-css-wasm · esbuild · typescript | 宿主无关小程序编译器、增量 HMR 依赖图与 schema-v2 manifest 产出器 |
 | `@tiny-devkit/runtime` | `tiny` | manifest · bridge · wxs-runtime · glass-easel | 双线程运行时内核、`TSNO` v1 编解码、组件 HMR 与 `glass-easel` 唯一重导出入口 |
 | `@tiny-devkit/components-behaviors` | `tiny` | manifest · css-units · runtime | WebView 与 Skyline 共享的内置组件 behaviors |
-| `@tiny-devkit/components-web` | `tiny` | manifest · css-units · runtime · components-behaviors；构建期 template-compiler | 39 个 WebView 内置组件定义、AOT 模板与默认样式 |
+| `@tiny-devkit/renderer-webview` | `tiny` | bridge · css-units · manifest · runtime | 组件无关的 WebView DOM `TreeRenderer`、事件合成器与页面生命周期桥（零依赖 `components-web` 与 `api`） |
+| `@tiny-devkit/components-web` | `tiny` | manifest · css-units · runtime · components-behaviors；构建期 template-compiler | 39 个 WebView 内置组件定义、AOT 模板、默认样式与 `createWebBuiltinComponentProvider` |
 | `@tiny-devkit/components-skyline` | `tiny` | manifest · runtime · components-behaviors | Skyline 内置组件定义、默认 UA 样式与 Worklet 辅助 |
 | `@tiny-devkit/host-core-wasm` | `tiny` | Rust `host-core` · wasm-bindgen | 浏览器 HostCore wasm 绑定（含 TraceCollector） |
-| `@tiny-devkit/host-web` | `tiny-web` | runtime · bridge · api · components-web · host-core-wasm | 通用 Web 宿主：iframe/WebView 线程入口、预热池、Transferable 传输、DOM 渲染树、Canvas |
+| `@tiny-devkit/host-kit` | `tiny-host` | api · bridge · components-web · manifest · renderer-webview · runtime | 跨端标准宿主组合层：`./service`（`bootHostService` 无 DOM）与 `./webview`（唯一组合 `renderer-webview` + `components-web`） |
+| `@tiny-devkit/host-native` | `tiny-host` | host-kit · api · bridge · components-skyline · manifest · runtime | 移动端通用胶水：`./service`（shims / Remote Canvas 2D & WebGL 1.0 / Skyline 桥）、`./webview`（`mountNativeWebViewPage` / 预热池）与 `./vite` preset |
+| `@tiny-devkit/host-web` | `tiny-web` | host-kit · runtime · bridge · api · manifest · host-core-wasm | 浏览器平台宿主适配：`WasmBrowserHost`、iframe/MessagePort、预热池、OffscreenCanvas 与浏览器平台 API handlers |
 | `@tiny-devkit/web-sdk` | `tiny-web` | host-web · host-core-wasm · runtime · api · manifest | Web 嵌入 SDK：程序生命周期、默认宿主 API、能力清单、内嵌/严格 CSP 静态线程 |
-| `@tiny-devkit/host-ios` & `TinyKit` | `tiny-ios` | runtime · bridge · api · host-web · components-skyline · Rust `host-core-ffi` / `skyline-ffi` | iOS Swift Package、Tiny Explorer、JSCore engine、每页 WKWebView 与 Flutter Skyline 渲染面 |
-| `@tiny-devkit/host-android` & `TinyKit` | `tiny-android` | runtime · bridge · api · host-web · components-skyline · Google V8 11.0 · Rust `libtiny_host_core_ffi.so` · Flutter AAR | Android `TinyKit` Library、Compose Tiny Explorer、V8 11.0 逻辑层、WebView 预热池与 Flutter Skyline 渲染面 |
+| `@tiny-devkit/host-ios` & `TinyKit` | `tiny-ios` | JS 侧仅依赖 `host-native`；原生依赖 Rust `host-core-ffi` / `skyline-ffi` / `skyline-flutter` | iOS Swift Package、Tiny Explorer、JSCore engine、每页 WKWebView 与 Flutter Skyline 渲染面（含双渲染器 WebGL 1.0） |
+| `@tiny-devkit/host-android` & `TinyKit` | `tiny-android` | JS 侧仅依赖 `host-native`；原生依赖 Google V8 11.0 · `libtiny_host_core_ffi.so` · Flutter AAR | Android `TinyKit` Library、Compose Tiny Explorer、V8 11.0 逻辑层、WebView 预热池与 Flutter Skyline 渲染面（含双渲染器 WebGL 1.0） |
 | `@tiny-devkit/cli` | `tiny-devtool` | compiler · manifest | `tiny build` & `tiny dev`（WS HMR、`--lan` 二维码、Perfetto 接收、CDP 适配）与内置无 fixture 调试器 UI |
 | `@tiny-devkit/devtool-simulator` | `tiny-devtool` | 无宿主依赖 | 宿主无关设备壳、安全区与导航 chrome 几何 |
 | `devtool` | `tiny-devtool` | web-sdk · devtool-simulator · runtime · React · Redux | 浏览器端运行时调试器面板（含 Perfetto Trace 工具栏） |
@@ -205,17 +210,20 @@ glass-easel 不是完整的小程序 SDK。它负责组件、模板、数据绑�
 tiny (core)      packages/{manifest,css-units,wxs-runtime,bridge,api,
                            template-compiler,stylesheet-compiler,compiler,runtime}
                  components/{behaviors,web,skyline}
+                 renderers/{webview,skyline-flutter}   <- 与 components/* 平级解耦
                  native/{host-core,host-core-wasm,host-core-ffi,
                          skyline-core,skyline-css-wasm,skyline-ffi}
-                 renderers/skyline-flutter
 
-tiny-web         host -> runtime, bridge, api, components-web, host-core-wasm
+tiny-host        packages/host-kit    -> api, bridge, manifest, runtime, renderer-webview, components-web
+                 packages/host-native -> host-kit, api, bridge, manifest, runtime, components-skyline
+
+tiny-web         host -> host-kit, runtime, bridge, api, manifest, host-core-wasm
                  sdk  -> host-web, host-core-wasm, runtime, api, manifest
 
-tiny-ios         host -> runtime, bridge, api, host-web, components-skyline
+tiny-ios         host -> host-native (单一前端依赖)
                  TinyKit (SwiftPM) -> host-core-ffi, skyline-ffi, skyline-flutter
 
-tiny-android     host -> runtime, bridge, api, host-web, components-skyline
+tiny-android     host -> host-native (单一前端依赖)
                  TinyKit (Gradle)  -> libtiny_host_core_ffi.so (UniFFI + Skyline C ABI), V8 11.0, skyline-flutter AAR
 
 tiny-devtool     cli -> compiler, manifest
@@ -225,7 +233,8 @@ tiny-devtool     cli -> compiler, manifest
 tiny-tests       host + scripts -> compiler, web-sdk, runtime, api
 tiny-website     docs + scripts -> compiler, cli
 
-规则：tiny 仓库严禁依赖任何下游仓库，也不允许跨包硬编码 ../../.. 相对路径
+规则：tiny 仓库严禁依赖任何下游仓库，renderers/webview 严禁依赖 components/* 与 api，
+     tiny-host 强制编译期与静态 service/webview Realm 隔离
 ```
 
 :::callout{title="一个常见的错误依赖"}

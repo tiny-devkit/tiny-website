@@ -33,6 +33,11 @@ jobs:
           repository: tiny-devkit/tiny
           ref: ${{ env.TINY_CORE_REF }}
           path: tiny
+      - name: Checkout tiny-host
+        uses: actions/checkout@v4
+        with:
+          repository: tiny-devkit/tiny-host
+          path: tiny-host
       - name: Checkout tiny-web
         uses: actions/checkout@v4
         with:
@@ -73,13 +78,15 @@ jobs:
         run: cargo install wasm-bindgen-cli --version 0.2.130 --locked
       - name: Configure meta-workspace
         run: |
-          rm -f tiny/pnpm-workspace.yaml tiny/pnpm-lock.yaml
+          rm -f tiny/pnpm-workspace.yaml tiny/pnpm-lock.yaml tiny-host/pnpm-workspace.yaml
           cat <<'EOF' > pnpm-workspace.yaml
           packages:
             - 'tiny/packages/*'
             - 'tiny/components/*'
+            - 'tiny/renderers/webview'
             - 'tiny/native/host-core-wasm'
             - 'tiny/native/skyline-css-wasm'
+            - 'tiny-host/packages/*'
             - 'tiny-web/host'
             - 'tiny-web/sdk'
             - 'tiny-devtool/web'

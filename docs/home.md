@@ -13,7 +13,7 @@ stats:
   - ['Web · iOS · Android', '一套纯内核，四端宿主无缝嵌入']
   - ['WebView + Skyline', '轻量渲染与 Flutter 原生级管线并存']
   - ['79.4%', '范围内微信 API 覆盖（277 项实测可用）']
-  - ['1,014', '跨语言单元测试与真实微信 1:1 对拍']
+  - ['1,025', '跨语言单元测试与真实微信 1:1 对拍']
 description: 'Tiny 是开源、宿主无关的跨端小程序引擎：把标准微信小程序无缝嵌入你的 Web、iOS 与 Android 应用，支持 WebView 与 Flutter Skyline 双渲染、二进制 TSNO 与组件 HMR，并提供在线调试器与完整技术拆解。'
 name: '首页'
 pageTitle: 'Tiny 小程序引擎 · 把小程序无缝嵌入你的 Web、iOS 与 Android 应用'
@@ -120,7 +120,7 @@ fun MiniProgramHost(program: TinyProgram, onClose: () -> Unit) {
 ::::
 
 ::::tab{label="开发调试与源码" badge="CLI · Workspace"}
-本地开发直接用 `tiny dev --lan` 启动单项目增量 WS HMR、标准 CDP 调试与局域网二维码预览；如需从源码联调全部 8 个仓库，通过 [`tiny-devkit/workspace`](https://github.com/tiny-devkit/workspace) 一键拉取构建（需 Node.js 24+、pnpm 12+ 与 Rust WASM 工具链）：
+本地开发直接用 `tiny dev --lan` 启动单项目增量 WS HMR、标准 CDP 调试与局域网二维码预览；如需从源码联调全部 9 个仓库，通过 [`tiny-devkit/workspace`](https://github.com/tiny-devkit/workspace) 一键拉取构建（需 Node.js 24+、pnpm 12+ 与 Rust WASM 工具链）：
 
 ```bash
 # 本地单项目热更新 + 局域网真机扫码（iOS / Android Tiny Explorer）
@@ -182,7 +182,7 @@ pnpm --dir tiny check:all && pnpm test:core && pnpm --dir tiny host-core:test
 :::
 
 :::card{tag="自主可控" title="私有化小程序引擎与工具链底座"}
-MIT 协议开源，8 个仓库职责解耦、核心引擎零宿主依赖。你可以按业务替换渲染器、扩展自定义 API，或直接基于 `tiny-devtool` 与 Tiny Explorer 搭建内部研发平台。
+MIT 协议开源，9 个仓库职责解耦、核心引擎零宿主依赖、`tiny-host` 提供统一宿主组合标准。你可以按业务替换渲染器、扩展自定义 API，或直接基于 `tiny-devtool` 与 Tiny Explorer 搭建内部研发平台。
 :::
 ::::
 
@@ -210,16 +210,16 @@ MIT 协议开源，8 个仓库职责解耦、核心引擎零宿主依赖。你�
 :::::
 
 :::::stack
-::::card{tag="当前进度" title="四端宿主与 ADR-0037 二进制管线已全面落地"}
-WebView 渲染镜像与 Rust + Flutter Skyline 管线均已跑通 Web、iOS、Android 与 Electron 桌面端；二进制 `TSNO` 零拷贝、增量组件 HMR 与 iOS/Android 真机 Perfetto 基线均已实测验证。
+::::card{tag="当前进度" title="四端宿主、双渲染 WebGL 1.0 与统一宿主组合层已全面落地"}
+WebView 渲染镜像与 Rust + Flutter Skyline 管线均已跑通 Web、iOS、Android 与 Electron 桌面端，iOS/Android 双渲染器 Canvas 2D 与 WebGL 1.0 已全部落地；`tiny-host` 统一收口宿主组合层，二进制 `TSNO` 零拷贝、增量组件 HMR 与 iOS/Android 真机 Perfetto 基线均已实测验证。
 
 :::pill-row
-:pill[8 仓库解耦]{tone="good"} :pill[Web · iOS · Android]{tone="good"} :pill[二进制 TSNO + HMR]{tone="good"} :pill[API 覆盖 79.4%]{tone="good"} :pill[真机性能基线]{tone="good"} :pill[CI 性能门禁待补]{tone="warn"}
+:pill[9 仓库解耦]{tone="good"} :pill[Web · iOS · Android]{tone="good"} :pill[双渲染 WebGL 1.0]{tone="good"} :pill[二进制 TSNO + HMR]{tone="good"} :pill[API 覆盖 79.4%]{tone="good"} :pill[CI 性能门禁待补]{tone="warn"}
 :::
 ::::
 
 ::::card{tag="透明边界" tone="warn" title="看清目前还不包含什么"}
-开放接口、支付与真实微信账号体系明确留给业务宿主按需注入；iOS/Android 剩余原生平台 handler 与移动端 WebGL、桌面端 GPU 离屏后端，以及 CI 跨端截图与性能自动回归门禁仍在推进中。
+开放接口、支付与真实微信账号体系明确留给业务宿主按需注入；iOS/Android 剩余原生平台 handler、桌面端 GPU 离屏后端，以及 CI 跨端截图与性能自动回归门禁仍在推进中。
 
 [查看完整成熟度与路线图 →](#/status)
 ::::
@@ -236,7 +236,7 @@ WebView 渲染镜像与 Rust + Flutter Skyline 管线均已跑通 Web、iOS、An
 | 01 · 源码 | 小程序源码 | app.json · WXML · WXSS · JS/TS · WXS | yes |
 | 02 · 编译 | @tiny-devkit/compiler | ProcGen · 作用域 CSS · .fpcssb · service bundle | |
 | 03 · 产物 | manifest.json | @tiny-devkit/manifest · schemaVersion 2 | |
-| 04 · 装配 | 多端宿主 | tiny-web · tiny-ios · tiny-android · tiny-devtool | yes |
+| 04 · 装配 | 宿主组合与多端宿主 | tiny-host（host-kit / host-native）· tiny-web · tiny-ios · tiny-android | yes |
 | 05 · 运行 | service + render | 权威逻辑树 · TSNO 二进制 · WebView / Skyline | |
 | 06 · 调试 | DevTools & Explorer | Web & Desktop · 真机扫码 · Perfetto · CDP | |
 :::
@@ -245,7 +245,7 @@ WebView 渲染镜像与 Rust + Flutter Skyline 管线均已跑通 Web、iOS、An
 
 ::::cards{layout="three"}
 :::card{tag="01 · 架构" title="系统分层与仓库边界" href="#/architecture" cta="阅读架构总览"}
-8 个生态仓库职责、零宿主依赖纯核边界、单权威树 + 二进制 `TSNO` 镜像与 Flutter Skyline 架构。
+9 个生态仓库职责、零宿主依赖纯核边界、渲染器/组件解耦、`tiny-host` 组合层与 Flutter Skyline 架构。
 :::
 
 :::card{tag="02 · 编译器" tone="violet" title="从源码到 manifest" href="#/compiler" cta="阅读编译流程"}
@@ -265,6 +265,6 @@ Rust HostCore、Web SDK、iOS & Android `TinyKit`、Electron 桌面宿主、预�
 :::
 
 :::card{tag="06 · 测试" tone="violet" title="靠真实小程序验收" href="#/testing" cta="阅读测试体系"}
-分仓 CI 门禁、1,014 个跨语言单测、85 个浏览器步骤、微信 1:1 对拍与 iOS/Android 真机性能基线。
+分仓 CI 门禁、1,025 个跨语言单测、85 个浏览器步骤、微信 1:1 对拍与 iOS/Android 真机性能基线。
 :::
 ::::
