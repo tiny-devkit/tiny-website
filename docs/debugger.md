@@ -24,7 +24,7 @@ order: 7
 
 面板会列出 `tiny-tests`（`apps/` 与 `e2e/`）下的全部 11 个 WebView 测试应用。第一次打开时进入应用列表，点击应用后启动运行时，默认从它的首页开始。
 
-本地开发项目时，`tiny dev <project>`（`@tiny-devkit/cli`）会启动同一套调试器的单项目模式：通过 `@tiny-devkit/compiler` 的 `createIncrementalCompiler` 与双向 WebSocket（`/__tiny_dev/ws`，已取代旧 SSE）实现样式/模板/逻辑三层保态 HMR；加上 `--lan` 会在终端打印局域网二维码供 iOS 与 Android **Tiny Explorer** 真机扫码热预览与上传 Perfetto Trace；同时暴露标准 CDP 端点（`/json/list`、`/json/version`、`/devtools/page/<id>`），支持用 Chrome DevTools / VS Code 分别挂载 Service 与 Render 线程调试。如需桌面调试 Skyline 页面，可使用 `tiny-devtool/desktop` Electron 混合调试器。
+本地开发项目时，`tiny dev <project>`（`@tiny-devkit/cli`）会启动同一套调试器的单项目模式：通过 `@tiny-devkit/compiler` 的 `createIncrementalCompiler` 与双向 WebSocket（`/__tiny_dev/ws`，已取代旧 SSE）实现样式/模板/逻辑三层保态 HMR；加上 `--lan` 会在终端打印局域网二维码供 iOS 与 Android **Tiny Explorer** 真机扫码热预览与上传 Perfetto Trace；同时暴露标准 CDP 端点（`/json/list`、`/json/version`、`/devtools/page/<id>`），支持用 Chrome DevTools / VS Code 分别挂载 Service 与 Render 线程调试。如需类微信 IDE 的桌面双渲染调试体验，可使用 `tiny-devtool/desktop` Companion IDE（`tiny open <project>` / `tiny ide <subcommand>`），同栈混合调试 WebView 与 Skyline 页面并内嵌真实 Chromium V8 DevTools。
 
 :::embed{src="./devtool/index.html" title="Tiny 在线调试器" label="Tiny Runtime Debugger" badge="11 个测试应用" open="在新标签页打开 ↗"}
 :::
@@ -106,7 +106,35 @@ Console 显示结构化诊断（最多保留 500 条），Elements 显示 `runti
 | `DevtoolRuntimeClient` | `tiny-devtool/web/src/runtimeClient.ts` | 通过 `mountTinyProgram` 启动/重建会话，处理导航/前后台/Reload/Close、页面状态快照/恢复与 inspectTree |
 | `@tiny-devkit/devtool-simulator` | `tiny-devtool/simulator` | 宿主无关设备参数、安全区 CSS、设备框、状态栏/导航栏/胶囊/tabBar 组件与 `SimulatorRuntimePort` 契约 |
 | `@tiny-devkit/web-sdk` | `tiny-web/sdk` | 内嵌 service/render 线程、产物加载、默认 Web 宿主 API、页面渲染帧和 HostCore 会话 |
-| `@tiny-devkit/devtool-desktop` | `tiny-devtool/desktop` | Electron 混合桌面端调试器：复用同一套 React 面板与设备壳，按页在 `WebContentsView` 与无头 Flutter Skyline 之间切换 |
+| `@tiny-devkit/devtool-desktop` | `tiny-devtool/desktop` | macOS-first Electron Companion IDE（ADR-0039）：启动器 + 多项目工作台，基于 `@tiny-devkit/host-native` 按页切换 DOM Guest `<webview>` 与无头 Flutter Skyline（`mmap` `"TSFM"` + `JavaScriptCore` Worklet），内置真 Chromium DevTools（Console/Sources/Memory）、小程序语义面板（WXML/AppData/Network/Storage/Trace/Sensor）及 `tiny open`/`tiny ide` CLI 自动化 |
+
+## 桌面端 Companion IDE 与 `tiny-devtool` 架构 {#desktop-arch kicker="桌面端架构"}
+
+`tiny-devtool` 统一承接命令行（`cli/`）、设备壳（`simulator/`）、纯静态 Web 调试器（`web/`）、Electron 桌面端 Companion IDE（`desktop/`）与无头 Skyline 嵌入器（`embedder/`）。桌面端采用多进程崩溃隔离架构：主进程仅跑纯 JS 与 `@tiny-devkit/host-core-wasm`（零 `.node` 插件），WebView 页运行于 DOM 内嵌 Guest `<webview>`，Skyline 原生代码隔离于独立 `utilityProcess`。
+
+```text
+tiny open / tiny ide (CLI 自动化) ──► DesktopAutomationServer (~/.tiny-devtool/desktop.json)
+                                                │
+┌───────────────────────────────────────────────▼───────────────────────────────────────────────┐
+│ Electron Main Process（零 .node 原生插件，崩溃隔离）                                             │
+│  DesktopProjectSession · WasmHostCore · createIncrementalCompiler · tinyapp://app/...         │
+│  DesktopHostAdapters (免 CORS Network / Storage / wxfile://) · DesktopDevToolsDock            │
+└───────┬───────────────────────────────────────┬───────────────────────────────────────┬───────┘
+        │ IPC / Snapshot                        │ Bridge + V8 CDP                       │ Bridge / RPC
+        ▼                                       ▼                                       ▼
+┌──────────────────────────────┐  ┌─────────────────────────────┐  ┌─────────────────────────────┐
+│ Workbench Window (React)     │  │ Hidden Service WebContents  │  │ Skyline utilityProcess      │
+│ ├─ SimulatorStage + 胶囊菜单  │  │  @tiny-devkit/host-native   │  │  SkylineBridgeHandler       │
+│ ├─ Guest <webview> Pool      │  │  glass-easel 权威逻辑树      │  │  Touch / Gesture / IME      │
+│ │   (拖拽惯性/下拉/Cupertino) │  │  保留原始 .ts/.js SourceMap  │  │  tiny_desktop_skyline.node  │
+│ ├─ SkylineWebGLSurface       │  │  0ms SystemInfo 内存快照     │  │  ├─ FlutterEmbedder         │
+│ │   + SkylineCanvasOverlay   │  └──────────────┬──────────────┘  │  ├─ Rust skyline-core       │
+│ ├─ WXML/AppData/Net/Storage  │                 │ Direct Mojo     │  └─ JSCore UI Worklets      │
+│ └─ 内嵌 Chromium DevTools    │                 │ MessagePort     └──────────────┬──────────────┘
+│    (Console/Sources/Memory)  │                 │ (binary TSNO)                  │ mmap(MAP_SHARED)
+└──────────────▲───────────────┘                 └────────────────────────────────┤ "TSFM" RGBA
+               └────────────── PersistentShmFrameReader + rAF texSubImage2D ──────┘
+```
 
 ## 同一份构建，放在哪都能用 {#contracts kicker="路径约定"}
 

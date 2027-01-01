@@ -3,13 +3,13 @@ title: '用真实小程序验收，'
 highlight: '不只跑单元测试'
 eyebrow: '测试与验收'
 lede: >-
-  Tiny 的验收体系按 9 仓库边界分层：核心仓 `tiny` 跑四重静态架构守卫、733 个 JS/TS 单测与 87 个 Rust 单测；宿主组合仓 `tiny-host` 跑 Realm 隔离守卫与 5 个组合单测；各平台宿主仓跑自己的单测与端到端 smoke（严格 CSP Web SDK、`tiny dev` WS HMR/CDP、Electron Skyline、iOS 模拟器与 Android 真机）；`tiny-tests` 编译 11 个真实 WebView 小程序与 `parity-demo` 双渲染基准（含 Canvas 2D & WebGL 1.0），在 Chromium 中执行 85 个真实交互步骤并与微信开发者工具 1:1 对拍，同时在 iOS 与 Android 真机上留档了全链路 Perfetto 与冷启动性能基线。
+  Tiny 的验收体系按 9 仓库边界分层：核心仓 `tiny` 跑四重静态架构守卫、735 个 JS/TS 单测与 98 个 Rust 单测；宿主组合仓 `tiny-host` 跑 Realm 隔离守卫与 5 个组合单测；各平台宿主仓跑自己的单测与端到端 smoke（严格 CSP Web SDK、`tiny dev` WS HMR/CDP、Electron Companion IDE Hybrid、iOS 模拟器与 Android 真机）；`tiny-tests` 编译 11 个真实 WebView 小程序与 `parity-demo` 双渲染基准（含 Canvas 2D & WebGL 1.0），在 Chromium 中执行 85 个真实交互步骤并与微信开发者工具 1:1 对拍，同时在 iOS 与 Android 真机上留档了全链路 Perfetto 与冷启动性能基线。
 stats:
-  - ['1,025', '单元测试（多语言）']
+  - ['1,039', '单元测试（多语言）']
   - ['85', '浏览器步骤']
   - ['12', '测试小程序']
   - ['5', '静态架构守卫']
-description: '小程序引擎的测试与验收体系：五重静态守卫、1,025 个跨仓库单元测试、85 个浏览器步骤、11 个 WebView fixture + parity-demo、微信对拍与 iOS/Android/Desktop 专项验收及真机性能基线。'
+description: '小程序引擎的测试与验收体系：五重静态守卫、1,039 个跨仓库单元测试、85 个浏览器步骤、11 个 WebView fixture + parity-demo、微信对拍与 iOS/Android/Desktop 专项验收及真机性能基线。'
 name: '测试'
 pageTitle: '测试与验收 · Tiny 小程序引擎'
 order: 8
@@ -21,10 +21,10 @@ order: 8
 
 | 仓库 | 核心验证命令 | 验证内容 |
 | --- | --- | --- |
-| `tiny` | `pnpm lint && pnpm build && pnpm check:all && pnpm test && pnpm host-core:test && pnpm release:pack` | Biome 检查、15 个核心包（含 `renderer-webview` 与 WASM）构建、4 项静态守卫（含渲染器与组件解耦校验）、733 个 JS/TS 单测、87 个 Rust 单测（含 TSNO 黄金字节对拍与 TraceCollector）与 15 包 tarball 打包 |
+| `tiny` | `pnpm lint && pnpm build && pnpm check:all && pnpm test && pnpm host-core:test && pnpm release:pack` | Biome 检查、15 个核心包（含 `renderer-webview` 与 WASM）构建、4 项静态守卫（含渲染器与组件解耦校验）、735 个 JS/TS 单测、98 个 Rust 单测（含 TSNO 黄金字节对拍、结构化属性失效与 TraceCollector）与 15 包 tarball 打包 |
 | `tiny-host` | `pnpm build && pnpm check:all && pnpm test` | `@tiny-devkit/host-kit` 与 `@tiny-devkit/host-native` 分域编译（Service 无 DOM）、Realm 隔离与组合边界守卫及 5 个组合单测 |
 | `tiny-web` | `pnpm build && pnpm test && pnpm sdk:web:check` | 119 个单测（`host-web` 108 + `web-sdk` 11）与 Chromium/Firefox/WebKit 严格 CSP 静态线程 smoke |
-| `tiny-devtool` | `pnpm build && pnpm test && pnpm tiny:dev:check && pnpm desktop:skyline:smoke` | 40 个单测（含 WS HMR / CDP 服务单测）、`tiny dev` 热更新 smoke、Electron + `libflutter_engine` 离屏渲染与命中测试 smoke |
+| `tiny-devtool` | `pnpm build && pnpm test && pnpm tiny:dev:check && pnpm desktop:skyline:smoke` | 41 个单测（含 WS HMR / CDP / 桌面端共享内存与混合协议单测）、`tiny dev` 热更新 smoke、Electron Companion IDE + `FlutterEmbedder` Hybrid（WebView ↔ Skyline）离屏渲染与命中测试 smoke |
 | `tiny-ios` | `pnpm build:host && pnpm ios:tinykit:test && pnpm ios:sim` | `@tiny-devkit/host-ios` 构建、17 个 TinyKit SwiftPM 单测、11 个 WebView fixture + `parity-demo` 模拟器 smoke、截图与真机 Perfetto 基线 |
 | `tiny-android` | `pnpm build:host && pnpm android:test && pnpm android:device` | `@tiny-devkit/host-android` 构建、6 个 `:tinykit` JVM 单元测试、V8 11.0 / WebView 预热池 / Flutter Skyline AAR 真机 APK 验证与基准留档 |
 | `tiny-tests` | `pnpm check && pnpm accept:browser` | 平台基线/API 画廊/parity-demo 静态检查、并发编译全部 11 个 WebView fixture 与 Chromium 端到端验收 |
@@ -63,32 +63,32 @@ Playwright 失败时会保存截图，并输出 `currentStep`、页面错误和 
 :::
 ::::
 
-## 1,025 个单元测试（915 JS/TS + 87 Rust + 17 Swift + 6 Kotlin） {#units kicker="单元测试"}
+## 1,039 个单元测试（918 JS/TS + 98 Rust + 17 Swift + 6 Kotlin） {#units kicker="单元测试"}
 
 核心仓与各宿主仓各自运行自己的 Vitest / `node:test` / `cargo test` / SwiftPM / Gradle JVM 套件，单测不 mock 掉整个引擎，而是真实建立内存连接、执行握手、验证 `TSNO` v1 黄金字节一致性并挂载权威树与 `NodeOperationMirror`。
 
 | 仓库 / 包 | 测试数 | 覆盖重点 |
 | --- | --- | --- |
-| `tiny` · `@tiny-devkit/manifest` | 4 | 固定引擎命名、builtin tags、Skyline 配置与 WXS 保留名 |
+| `tiny` · `@tiny-devkit/manifest` | 5 | 固定引擎命名、builtin tags、Skyline 配置与 WXS 保留名 |
 | `tiny` · `@tiny-devkit/css-units` | 4 | rpx 750、vw 舍入、无 rpx 文本保持 |
 | `tiny` · `@tiny-devkit/bridge` | 16 | 信封校验、二进制 `attachments` 帧、`TraceContext`、握手、超时、批处理、诊断插队与 `callSync` |
 | `tiny` · `@tiny-devkit/wxs-runtime` | 16 | 模块加载、循环依赖、相对 require、constructor、globals、页级 runtime 状态隔离 |
 | `tiny` · `@tiny-devkit/template-compiler` | 49 | WXS transform、模块表、动态事件、`change:prop`、`mut-bind`、import/include、ProcGen 签名与 stringify |
 | `tiny` · `@tiny-devkit/stylesheet-compiler` | 36 | class/tag 前缀、rpx/calc、`@import`、`@layer`、`:host` 低优先级、`hostAttribute` 与 keyframes |
 | `tiny` · `@tiny-devkit/compiler` | 37 | manifest 全产物、兼容输入、TS/typecheck、分包与 `chunks/`、npm 构建、Workers、Skyline `.fpcssb` 与增量 HMR 依赖图 |
-| `tiny` · `@tiny-devkit/runtime` | 213 | 权威逻辑树、二进制 `TSNO` v1 编解码与负载预算、三层组件 HMR、host 优先 `ready`、behaviors/observers/relations/generics/traits/externalClasses、路由生命周期、WXS 与动画 |
-| `tiny` · `@tiny-devkit/api` | 192 | 微信 API 表：storage、request、导航与 EventChannel、fs、媒体/音频/视频、Worker、Worklet、`canIUse` 三类 schema、`GlobalEventHub` 与 canvas |
+| `tiny` · `@tiny-devkit/runtime` | 214 | 权威逻辑树、二进制 `TSNO` v1 编解码与负载预算、三层组件 HMR、host 优先 `ready`、behaviors/observers/relations/generics/traits/externalClasses、路由生命周期、WXS 与动画 |
+| `tiny` · `@tiny-devkit/api` | 193 | 微信 API 表：storage、request、导航与 EventChannel、fs、媒体/音频/视频、Worker、Worklet、`canIUse` 三类 schema、`GlobalEventHub` 与 canvas |
 | `tiny` · `@tiny-devkit/renderer-webview` | 42 | 组件无关 DOM 渲染树、事件合成器、组件命令白名单与 `WebViewBuiltinComponentProvider` 契约 |
 | `tiny` · `@tiny-devkit/components-web` | 117 | 39 个内置组件行为与渲染树集成、共享 behaviors、WeUI v1 图标与 `canIUse` 属性清单防漂移守卫 |
-| `tiny` · `@tiny-devkit/components-skyline` | 3 | Skyline 内置组件定义、状态类与默认 UA 样式 |
-| `tiny` · Rust workspace（`native/Cargo.toml`） | 87 | `host-core` 状态机/golden 帧/`TraceCollector`、`skyline-core` 样式/增量文本布局/动画/Worklet/`TSNO` 解码/`RenderOp` v1 与 `skyline-ffi` |
+| `tiny` · `@tiny-devkit/components-skyline` | 6 | Skyline 内置组件定义、状态类与默认 UA 样式 |
+| `tiny` · Rust workspace（`native/Cargo.toml`） | 98 | `host-core` 状态机/golden 帧/`TraceCollector`、`skyline-core` 样式/结构化属性失效/增量文本布局/动画/Worklet/`TSNO` 解码/`RenderOp` v1 与 `skyline-ffi` |
 | `tiny-host` · `@tiny-devkit/host-kit` | 5 | `bootHostService`、`bootHostWebView`、`createWebViewRenderEntry` / `createWebViewRenderTree` 标准组合与默认时钟 |
 | `tiny-web` · `@tiny-devkit/host-web` | 108 | 浏览器平台适配：Transferable 零拷贝 `TSNO`、空白帧预热池、OffscreenCanvas、媒体/文件系统/音频/传感器/Socket/Worker/扫码与 WXS dispatch |
 | `tiny-web` · `@tiny-devkit/web-sdk` | 11 | 产物加载、能力推导、安全区处理与严格 CSP 线程配置序列化 |
 | `tiny-devtool` · `@tiny-devkit/cli` | 6 | `tiny build` / `tiny dev` 命令行、WS HMR 与 CDP 服务端单测 |
 | `tiny-devtool` · `@tiny-devkit/devtool-simulator` | 11 | 模拟器设备模型与安全区样式 |
 | `tiny-devtool` · `devtool` | 18 | 元素树投影、页面栈快照合并与导航 chrome |
-| `tiny-devtool` · `@tiny-devkit/devtool-desktop` | 5 | 桌面端混合端口与 Skyline 二进制渲染协议测试 |
+| `tiny-devtool` · `@tiny-devkit/devtool-desktop` | 6 | 桌面端混合端口、`mmap` TSFM 共享内存读取与 Skyline 二进制渲染协议测试 |
 | `tiny-website` · `@tiny-devkit/website` | 18 | Markdown 解析器与站点文档契约测试（`node:test`） |
 | `tiny-ios` · `TinyKitTests`（SwiftPM） | 17 | iOS `TinyKit` 协议、宿主模型与运行时测试 |
 | `tiny-android` · `:tinykit`（Gradle JVM） | 6 | Android `HostCoreSession`、Skyline、LRU 会话池与 `ExplorerTarget` 单元测试 |

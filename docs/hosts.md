@@ -33,7 +33,7 @@ order: 6
 | 公开 Web SDK | `@tiny-devkit/web-sdk`（`tiny-web`） | 浏览器 / DOM | `mountTinyProgram`：程序生命周期、默认宿主 API、产物加载、能力清单、内嵌或严格 CSP 静态同源线程 |
 | 公开 iOS SDK | `TinyKit` Swift Package（`tiny-ios`） | iOS 16+ / UIKit / SwiftUI | `TinyProgram` / `TinyProgramView` + `RemoteProgramLoader`（Tiny Explorer）：UniFFI HostCore、JSCore service、每页 WKWebView 预热池、`SkylineRenderSurface`（Flutter）、WebView/Skyline WebGL 1.0、VisionKit 扫码与原生同层输入；JS 侧仅依赖 `@tiny-devkit/host-native` |
 | 公开 Android SDK | `TinyKit` Android Library（`tiny-android`） | Android 8.1+ (API 27+) / Jetpack Compose | `TinyProgram` / `TinyProgramView` + Tiny Explorer：统一 `libtiny_host_core_ffi.so`（UniFFI + Skyline C ABI）、Google V8 11.0（JIT + Code Cache + C++ JNI）、`WebViewRenderPool` 预热池、`FlutterEngineGroup` Skyline Release AOT AAR、WebView/Skyline WebGL 1.0、CameraX+ZXing 扫码与 Spring 物理转场；JS 侧仅依赖 `@tiny-devkit/host-native` |
-| 桌面端混合宿主 | `@tiny-devkit/devtool-desktop` + `embedder`（`tiny-devtool`） | Electron + `libflutter_engine` | WebView 页走独立 `WebContentsView`，Skyline 页走 `utilityProcess` + 无头 `flutter_embedder.h` → 双缓冲 `"TSFM"` 共享内存 → WebGL `<canvas>`，并支持二进制 Skyline FFI 同步 |
+| 桌面端混合宿主 | `@tiny-devkit/devtool-desktop` + `embedder`（`tiny-devtool`） | Electron + `@tiny-devkit/host-native` + `FlutterEmbedder.framework` + `JavaScriptCore` | ADR-0039 Companion IDE：主进程跑 `host-core-wasm`，隐藏 Service `WebContents` + DOM Guest `<webview>` 预热池（WebView）与独立 `utilityProcess` 无头 `flutter_embedder.h` → `mmap` `"TSFM"` 共享内存 → WebGL `<canvas>`（Skyline） |
 | 渲染器与内置组件 | `renderers/{webview,skyline-flutter}` · `components/{behaviors,web,skyline}`（`tiny`） | 渲染器与组件库平级解耦 | `renderer-webview` 经 `WebViewBuiltinComponentProvider` 注入组件；`components-skyline` 经 `BuiltinComponentProvider` 注入；图标统一对齐 `style: v1` WeUI |
 | 宿主 API | `@tiny-devkit/web-sdk` · `tiny-ios` · `tiny-android` | 应用/平台自己的环境 | network、clipboard、toast、modal、storage 等 handler 由平台显式提供；未实现必须诚实返回 `<method>:fail`，不得伪造 `:ok` |
 
@@ -45,7 +45,7 @@ order: 6
   Web:     @tiny-devkit/web-sdk -> @tiny-devkit/host-web -> WasmBrowserHost
   iOS:     TinyKit (SwiftPM) -> @tiny-devkit/host-ios (thin) + HostCoreRuntime (UniFFI)
   Android: TinyKit (Gradle)  -> @tiny-devkit/host-android (thin) + HostCoreRuntime (UniFFI JNA + V8 11.0)
-  Desktop: @tiny-devkit/devtool-desktop -> WebContentsView / desktop-skyline-embedder
+  Desktop: @tiny-devkit/devtool-desktop -> @tiny-devkit/host-native (Guest <webview> + desktop-skyline-embedder)
               |
               v
 标准宿主组合层（tiny-devkit/tiny-host）
@@ -228,7 +228,7 @@ api 通过 `createLegacyCanvasContext` / `acquireCanvasNode` 拿到同步 canvas
 | --- | --- | --- | --- | --- |
 | `tiny-tests/host` | `tiny-tests` | `@tiny-devkit/web-sdk` 内嵌线程 | `createGlassRenderTree`（WebView） | 无 UI，`window.__tinyRuntime` + Playwright |
 | `tiny-devtool/web` | `tiny-devtool` | `@tiny-devkit/web-sdk` 内嵌线程 | `createGlassRenderTree`（WebView） | `DevtoolRuntimeClient` + React/Redux + Perfetto 工具栏 |
-| `tiny-devtool/desktop` | `tiny-devtool` | Electron Main + `utilityProcess` | `WebContentsView`（WebView）+ 无头 `flutter_embedder.h` → TSFM 共享内存 → WebGL（Skyline） | `DesktopHybridRuntimePort` + React 面板 + CDP |
+| `tiny-devtool/desktop` | `tiny-devtool` | Electron Main（`host-core-wasm`）+ Hidden Service `WebContents` + `utilityProcess` | Guest `<webview>` 预热池（WebView）+ 无头 `flutter_embedder.h` + `JavaScriptCore` Worklet → `mmap` `"TSFM"` → WebGL + Canvas 2D/WebGL 叠层（Skyline） | 多窗口工作台 + 内嵌 Chromium DevTools + WXML/AppData/Network/Storage/Trace/Sensor + `tiny open`/`tiny ide` |
 | `TinyKit` / Tiny Explorer (iOS) | `tiny-ios` | JavaScriptCore service + UniFFI HostCore | 每页 WKWebView 预热池 + 同层 `NativeSameLayerHost`；`SkylineRenderSurface` + FlutterEngine | SwiftUI Launcher（3 会话 LRU）+ VisionKit 扫码 + 原生导航/胶囊 + 冷启录制 |
 | `TinyKit` / Tiny Explorer (Android) | `tiny-android` | Google V8 11.0（JIT + Code Cache）+ UniFFI JNA（统一 `.so`） | 每页 Android WebView（`WebViewRenderPool` + 不可变缓存）；`SkylineRenderSurface`（`FlutterEngineGroup` + Release AOT AAR） | Compose Launcher（3 会话 LRU）+ CameraX+ZXing 扫码 + Spring 转场 + 冷启录制 |
 | runtime 单测 | `tiny` | 同进程内存 transport | headless `TreeRenderer` / `NodeOperationMirror` | 直接持有 `BridgeConnection` |
@@ -236,7 +236,7 @@ api 通过 `createLegacyCanvasContext` / `acquireCanvasNode` 拿到同步 canvas
 :::callout{title="iOS、Android 与 Electron 桌面端三端均已落地双渲染与 Tiny Explorer"}
 - **`tiny-ios`**：根目录即 `TinyKit` Swift Package（`Package.swift`），集成 VisionKit 扫码连接 `tiny dev --lan`、WS HMR、`RemoteProgramLoader` 与全链路冷启 Perfetto 录制；iPhone 14 Pro Max 真机实测 WebView 冷启约 `276 ms`，二级页 Skyline 打开 `48–59 ms`（约为 WebView `120–131 ms` 的 2.2–2.6 倍速）。
 - **`tiny-android`**：`:tinykit` Android Library 集成 Google V8 11.0（Code Cache HIT 时 `service-engine.js` 执行仅 `28 ms`）、单槽 WebView 预热池（首帧 `62–105 ms`）、统一共享原生库 `libtiny_host_core_ffi.so`（同时导出 UniFFI HostCore 与 `tiny_skyline_*` C ABI）及 Flutter Release AOT AAR，完整 Release APK 体积约 `18.12 MB`。
-- **`tiny-devtool/desktop`**：Electron 混合桌面端调试器按页自动切换 WebView（`WebContentsView`）与 Skyline（`embedder/` N-API `.node` 动态加载上游 `libflutter_engine` + 二进制 `TSNO` 同步），由 `pnpm desktop:skyline:smoke` 端到端验证。
+- **`tiny-devtool/desktop`**：macOS-first Electron Companion IDE（ADR-0039），与 iOS/Android 复用同一套 `@tiny-devkit/host-native` 与 `host-core-wasm`，按页自动切换 DOM Guest `<webview>`（含拖拽惯性滚动、下拉刷新与 Cupertino 转场）与 `utilityProcess` 无头 Flutter Skyline（含 `JavaScriptCore` UI 线程 Worklet、`mmap` `"TSFM"` 零系统调用共享内存与 Canvas 2D/WebGL 叠层回放），并提供内嵌 Chromium DevTools、`WXML/AppData/Network/Storage/Trace/Sensor` 面板及 `tiny open` / `tiny ide` 自动化接口，由 `pnpm desktop:skyline:smoke` 端到端验证。
 :::
 
 ## 接入一个新宿主需要做什么 {#new-host kicker="接入步骤"}

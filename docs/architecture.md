@@ -27,7 +27,7 @@ order: 2
 | `tiny-devkit/tiny-web` | Web 宿主与嵌入 SDK | `host`（`@tiny-devkit/host-web`，消费 `@tiny-devkit/host-kit`）、`sdk`（`@tiny-devkit/web-sdk`）、`examples/web-embed` |
 | `tiny-devkit/tiny-ios` | iOS 原生宿主与 SDK | 根目录 `TinyKit` Swift Package、`TinyHost`（Tiny Explorer）、`host`（`@tiny-devkit/host-ios`，仅依赖 `@tiny-devkit/host-native`）、`docs/perf-baseline.md` |
 | `tiny-devkit/tiny-android` | Android 原生宿主与 SDK | `tinykit` Android Library（V8 11.0 + WebView + Flutter Skyline AAR）、`app`（Compose Tiny Explorer）、`host`（`@tiny-devkit/host-android`，仅依赖 `@tiny-devkit/host-native`）、`docs/benchmarks.md` |
-| `tiny-devkit/tiny-devtool` | 开发者工具 | `cli`（`@tiny-devkit/cli`，含 WS HMR / `--lan` 二维码 / CDP）、`simulator`、`web`（Web 调试器）、`desktop`（Electron 混合调试器）、`embedder`（桌面 Skyline N-API 嵌入器） |
+| `tiny-devkit/tiny-devtool` | 开发者工具 | `cli`（`@tiny-devkit/cli`，含 WS HMR / `--lan` 二维码 / CDP / `tiny open` & `tiny ide` 自动化）、`simulator`、`web`（Web 调试器）、`desktop`（Electron Companion IDE，ADR-0039）、`embedder`（桌面 Skyline + `JavaScriptCore` Worklet N-API 嵌入器） |
 | `tiny-devkit/tiny-tests` | 验收与对拍套件 | 11 个 WebView fixtures（`apps/` + `e2e/`）、`parity-demo/` 双渲染基准（含 Canvas 2D & WebGL 1.0）、无 UI 测试宿主 `host/` 与 Playwright 验收脚本 |
 | `tiny-devkit/tiny-website` | 官网、技术拆解与在线体验 | `docs/*.md` 预渲染站点与内嵌 `dist/devtool/` 在线调试器 |
 
@@ -141,11 +141,11 @@ canvas 和 `resolveAssetUrl` 只进入 `@tiny-devkit/api` 的 context；同步�
         │
         ├── iOS (tiny-ios): FlutterEngine + FlutterViewController (SkylineRenderSurface)
         ├── Android (tiny-android): FlutterEngineGroup + FlutterTextureView + libtiny_host_core_ffi.so
-        └── Desktop (tiny-devtool): headless flutter_embedder.h -> "TSFM" SharedMemory -> WebGL canvas
+        └── Desktop (tiny-devtool): headless flutter_embedder.h + JSCore Worklets -> mmap "TSFM" SharedMemory -> WebGL canvas
 ```
 
 - **双段全二进制零拷贝**：上游由 `ComposedLogicBackendElement` 直接写入复用 `TSNO` 字节缓冲，通过纯 C ABI `tiny_skyline_page_apply_ops_binary` 零拷贝直通 Rust（iOS JSCore `JSObjectGetTypedArrayBytesPtr`、Android V8 `GetBackingStore()`、Desktop N-API `napi_get_typedarray_info`，旧 `apply_ops_json` 已删除）；下游 Rust 每帧 VSync 把增量树/样式/动画/路由打包为紧凑小端 `RenderOp` v1（魔数 `"TSRO"`），通过 `dart:ffi` 驱动 Dart 持久 `RenderSkylineBox` 树。
-- **增量排版与统一测字**：Flutter `performLayout()` 调 Rust `float-pigment-forest`，Rust 同步回调 Dart `ui.ParagraphBuilder` 测字，并引入增量文本重排、Paragraph 缓存复用与 source-scoped 滚动帧优化。
+- **增量排版、结构化属性失效与统一测字**：Flutter `performLayout()` 调 Rust `float-pigment-forest`，Rust 同步回调 Dart `ui.ParagraphBuilder` 测字，配合增量文本重排、Paragraph 缓存复用、`StyleEngine::has_attribute_selector` 驱动的结构化属性失效（自定义组件 `setData` 零整树重排）与 source-scoped 滚动帧优化。
 - **端到端 Perfetto 追踪与页面预热**：Rust `HostCore` 内置有界 `TraceCollector` 环形缓冲（默认 65,536 事件），串联 `service` / `host-core` / `render-webview` / `skyline-core` / `skyline-flutter` 5 条泳道与因果流箭头，导出标准 Chrome Trace JSON 直开 Perfetto UI；各端宿主同时具备单槽空白 PageFrame 预热池与 `CreatePage.stylePreload` 并行样式预加载。
 - **内置组件共享行为与图标统一**：WebView（`components/web`）与 Skyline（`components/skyline`）共享 `@tiny-devkit/components-behaviors` 行为逻辑，图标字体统一对齐 `style: v1` WeUI。
 
@@ -166,7 +166,7 @@ glass-easel 不是完整的小程序 SDK。它负责组件、模板、数据绑�
 | wx API、storage、system info、animation | Tiny runtime + `@tiny-devkit/api` + host | 内核只安装宿主注入的 API 表；标准微信兼容集在 `@tiny-devkit/api`，设备信息由 extensions 叠加 |
 | canvas、资源 URL、DOM / Flutter 节点 | 宿主 | canvas handoff / resolveAssetUrl / `TreeRenderer` / `SkylineRenderSurface` |
 | 跨线程模板更新、事件、页面切换、三层 HMR | Tiny runtime + bridge + host | `tree.flow` / `tree.patch`（TSNO）/ `tree.event` / `page.navigateTo` / `runtime.hmrApply` |
-| 元素树检查、Perfetto 追踪、CDP 与生命周期控制 | Tiny runtime + HostCore + `tiny-devtool` | `DevtoolRuntimeClient` / `DesktopHybridRuntimePort` / CDP Adapter + `inspectTree` |
+| 元素树检查、Perfetto 追踪、CDP 与生命周期控制 | Tiny runtime + HostCore + `tiny-devtool` | `DevtoolRuntimeClient` / `DesktopProjectSession`（内嵌 Chromium DevTools + 语义面板）/ CDP Adapter + `inspectTree` |
 
 :::callout{title="为什么不直接用官方的 miniprogram adapter"}
 官方 adapter 的注册接口更接近微信，但页面生命周期、宿主控制和原生能力都会被限制在 adapter 已支持的范围内。Tiny 直接使用 glass-easel 的核心 API，自己管理 App、页面栈、路由和 API host，后续接新宿主时也更自由。
@@ -202,7 +202,7 @@ glass-easel 不是完整的小程序 SDK。它负责组件、模板、数据绑�
 | `@tiny-devkit/cli` | `tiny-devtool` | compiler · manifest | `tiny build` & `tiny dev`（WS HMR、`--lan` 二维码、Perfetto 接收、CDP 适配）与内置无 fixture 调试器 UI |
 | `@tiny-devkit/devtool-simulator` | `tiny-devtool` | 无宿主依赖 | 宿主无关设备壳、安全区与导航 chrome 几何 |
 | `devtool` | `tiny-devtool` | web-sdk · devtool-simulator · runtime · React · Redux | 浏览器端运行时调试器面板（含 Perfetto Trace 工具栏） |
-| `@tiny-devkit/devtool-desktop` & `embedder` | `tiny-devtool` | cli · devtool-simulator · runtime · components-skyline · Electron · `flutter_embedder.h` | 混合 WebView + 无头 Flutter Skyline 桌面端开发者工具 |
+| `@tiny-devkit/devtool-desktop` & `embedder` | `tiny-devtool` | host-native · host-core-wasm · compiler · cli · devtool-simulator · Electron · `flutter_embedder.h` · `JavaScriptCore` | macOS-first Electron Companion IDE（ADR-0039）：`@tiny-devkit/host-native` 混合 WebView + 无头 Flutter Skyline、内嵌 Chromium DevTools 与小程序语义调试面板 |
 | `@tiny-devkit/tests` | `tiny-tests` | compiler · web-sdk · runtime · api · manifest · playwright-core | 11 个 WebView fixtures + `parity-demo`、无 UI 测试宿主与验收门禁 |
 | `@tiny-devkit/website` | `tiny-website` | compiler · cli · React · Vite | 官网、预渲染架构文档站点与内嵌在线调试器 |
 
@@ -228,7 +228,7 @@ tiny-android     host -> host-native (单一前端依赖)
 
 tiny-devtool     cli -> compiler, manifest
                  web -> web-sdk, devtool-simulator
-                 desktop + embedder -> cli, devtool-simulator, components-skyline, skyline-core
+                 desktop + embedder -> host-native, host-core-wasm, compiler, cli, devtool-simulator, skyline-core
 
 tiny-tests       host + scripts -> compiler, web-sdk, runtime, api
 tiny-website     docs + scripts -> compiler, cli
@@ -354,20 +354,21 @@ tiny-android (Jetpack Compose TinyProgramView / Tiny Explorer)
       ├─ WebViewRenderSurface (WebViewRenderPool / page, WebView renderer)
       └─ SkylineRenderSurface (FlutterEngineGroup + FlutterTextureView + skyline-ffi)
 
-tiny-devtool/desktop (Electron Main + UtilityProcess)
-  -> DesktopHybridRuntimePort
-      ├─ WebViewPageManager (WebContentsView / page, WebView renderer)
-      └─ desktop-skyline-embedder (headless flutter_embedder.h -> "TSFM" SharedMemory -> WebGL)
+tiny-devtool/desktop (Electron Main WASM HostCore + Hidden Service WebContents + UtilityProcess)
+  -> DesktopProjectSession (tinyapp://app/... partitioned per project, ADR-0039)
+      ├─ Hidden Service WebContents (@tiny-devkit/host-native/service + V8 SourceMap + direct Skyline MessagePort)
+      ├─ Guest <webview> Pool (@tiny-devkit/host-native/webview + 1-slot prewarm + Cupertino transitions)
+      └─ utilityProcess -> desktop-skyline-embedder (flutter_embedder.h + JSCore Worklets -> mmap "TSFM" -> WebGL + Canvas overlay)
 ```
 
 | 层 | Web 宿主（`tiny-web`） | iOS 宿主（`tiny-ios`） | Android 宿主（`tiny-android`） | Electron 桌面端（`tiny-devtool/desktop`） |
 | --- | --- | --- | --- | --- |
-| Host 编排 | `WasmBrowserHost` + wasm HostCore | `HostCoreRuntime` + UniFFI HostCore | `HostCoreRuntime` + UniFFI JNA（统一 `.so`） | `DesktopHybridRuntimePort` + Main/UtilityProcess |
-| service 容器 | service iframe | `JSContext` | Google V8 11.0 Isolate（JIT + Code Cache） | WebView 走 SDK service；Skyline 走 `utilityProcess` |
-| WebView 渲染 | 每页 render iframe（含 1 槽预热池） | 每页独立 WKWebView（含预热池） | 每页 Android WebView（`WebViewRenderPool` + 不可变缓存） | 每页独立 `WebContentsView` |
-| Skyline 渲染 | 不支持（浏览器范围外） | `SkylineRenderSurface`（FlutterEngine + `skyline-ffi`） | `SkylineRenderSurface`（`FlutterEngineGroup` + Release AOT AAR） | 无头 `flutter_embedder.h` + TSFM 共享内存 → WebGL `<canvas>` |
-| host UI | 接入方容器 / Web devtool | SwiftUI nav bar / 胶囊 / tabBar / VisionKit QR | Compose nav bar / 胶囊 / tabBar / CameraX QR / Spring 转场 | 复用 `devtool` React 面板 + `devtool-simulator` |
-| storage | 浏览器 storage | UserDefaults | SharedPreferences | Electron 宿主 storage |
+| Host 编排 | `WasmBrowserHost` + wasm HostCore | `HostCoreRuntime` + UniFFI HostCore | `HostCoreRuntime` + UniFFI JNA（统一 `.so`） | `DesktopProjectSession` + `@tiny-devkit/host-core-wasm`（主进程零 `.node`） |
+| service 容器 | service iframe | `JSContext` | Google V8 11.0 Isolate（JIT + Code Cache） | 隐藏独立 Service `WebContents`（`@tiny-devkit/host-native/service` + 真 V8 调试） |
+| WebView 渲染 | 每页 render iframe（含 1 槽预热池） | 每页独立 WKWebView（含预热池） | 每页 Android WebView（`WebViewRenderPool` + 不可变缓存） | DOM 内嵌 Guest `<webview>` 预热池（支持拖拽惯性滚动、下拉刷新与 Cupertino 转场） |
+| Skyline 渲染 | 不支持（浏览器范围外） | `SkylineRenderSurface`（FlutterEngine + `skyline-ffi`） | `SkylineRenderSurface`（`FlutterEngineGroup` + Release AOT AAR） | `utilityProcess` 无头 `flutter_embedder.h` + `JavaScriptCore` Worklet + `mmap` `"TSFM"` → WebGL `<canvas>` |
+| host UI | 接入方容器 / Web devtool | SwiftUI nav bar / 胶囊 / tabBar / VisionKit QR | Compose nav bar / 胶囊 / tabBar / CameraX QR / Spring 转场 | 原生 Electron React 工作台（Launcher + 内嵌 Chromium DevTools + WXML/AppData/Network/Storage/Trace/Sensor + `devtool-simulator`） |
+| storage | 浏览器 storage | UserDefaults | SharedPreferences | 分项目持久化 `storage.json` + `wxfile://` 虚拟文件系统 |
 
 ## 状态应该放在哪一层 {#ownership kicker="状态归属"}
 
