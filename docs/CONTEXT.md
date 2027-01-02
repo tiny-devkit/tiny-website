@@ -70,7 +70,7 @@ pages without anchors.
 | 围栏代码块 | 带复制按钮的代码块 |
 | `- 列表` | 无序列表 |
 | `:::callout{title="…" tone="warn"}` | 提示框 |
-| `:::cards` + `:::card{tag="01" title="…" href="…" cta="…"}` | 卡片网格（`{layout="three"}` / `{layout="four"}`；带 `href` 时整卡可点击） |
+| `:::cards` + `:::card{tag="01" title="…" href="…" cta="…"}` | 卡片网格（`{layout="three"}` / `{layout="four"}` / `{layout="features"}`（产品展示，要求每张卡片有 href）；带 `href` 时整卡可点击） |
 | `:::tabs` + `:::tab{label="…" badge="…"}` | 交互式标签页切换（适合多端接入代码对比） |
 | `:::showcase{badge="…" title="…" cta="…" href="…"}` | 高亮体验展示区容器 |
 | `:::split` / `:::stack` | 两栏 / 竖排容器 |
@@ -79,6 +79,7 @@ pages without anchors.
 | `:::pill-row` | 标签行（内含 `:pill`） |
 | `:::sequence` | 执行时序，内部只能是一张 `title/detail/code` 表 |
 | `:::flow` | 架构流程，内部只能是一张 `step/title/detail/accent` 表 |
+| `:::playground` | 按需加载本次构建包含的交互示例，指令块内留空 |
 | `:::embed{src="…" title="…" label="…" badge="…" open="…"}` | 同源 iframe（带 `label` 时渲染顶部工具条和「新标签页打开」链接） |
 
 Container directives nest like code fences: the outer block needs **more

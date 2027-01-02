@@ -1,3 +1,4 @@
+import { LandingHero, Playground, FeatureGrid } from '../components/Home'
 import React from 'react'
 import { resolveAssetSrc, resolveContentHref } from './site'
 import {
@@ -25,11 +26,16 @@ import {
 const h = React.createElement
 
 export function renderPage(meta, blocks) {
-  const hero = meta.layout === 'home' ? renderLandingHero(meta) : renderPageHero(meta)
+  if (meta.layout === 'home') {
+    return h('div', { className: 'landing' },
+      h(LandingHero, { meta }),
+      ...blocks.map(renderBlock),
+    )
+  }
   return h(
     React.Fragment,
     null,
-    hero,
+    renderPageHero(meta),
     meta.nav?.length ? h(PageNav, { items: meta.nav }) : null,
     ...blocks.map(renderBlock),
   )
@@ -67,39 +73,6 @@ function renderPageHero(meta) {
   })
 }
 
-/** The landing page keeps its own hero layout (`.hero`, not `.page-hero`). */
-function renderLandingHero(meta) {
-  return h(
-    'section',
-    { className: 'hero' },
-    h(
-      'div',
-      { className: 'shell' },
-      h('p', { className: 'eyebrow' }, meta.eyebrow),
-      h('h1', null, heroTitle(meta)),
-      h('p', { className: 'lede' }, renderInlineCodeText(meta.lede)),
-      h(
-        'div',
-        { className: 'hero-actions' },
-        ...meta.actions.map(([label, href, variant], index) =>
-          h(
-            'a',
-            { key: index, className: `button ${variant}`, href: resolveContentHref(href) },
-            label,
-          ),
-        ),
-      ),
-      h(
-        'ul',
-        { className: 'hero-stats' },
-        ...(meta.stats ?? []).map(([value, label], index) =>
-          h('li', { key: index }, h('strong', null, value), h('span', null, label)),
-        ),
-      ),
-    ),
-  )
-}
-
 function renderBlock(block, index) {
   const key = `${block.type}-${index}`
   switch (block.type) {
@@ -115,6 +88,8 @@ function renderBlock(block, index) {
         },
         ...block.children.map(renderBlock),
       )
+    case 'playground':
+      return h(Playground, { key })
     case 'subheading':
       return h('h3', { key }, renderInline(block.content))
     case 'paragraph':
@@ -140,6 +115,9 @@ function renderBlock(block, index) {
         ...block.children.map(renderBlock),
       )
     case 'cards':
+      if (block.layout === 'features') {
+        return h(FeatureGrid, { key }, ...block.children.map(renderBlock))
+      }
       return h(Cards, { key, className: block.layout }, ...block.children.map(renderBlock))
     case 'card':
       return h(

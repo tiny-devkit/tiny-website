@@ -13,7 +13,7 @@ indexed and fetched by tools that do not run JavaScript.
 
 | URL | Source | Content |
 | --- | --- | --- |
-| `/` | [docs/home.md](docs/home.md) | Engine overview, contracts, host matrix, evidence, quick start |
+| `/` | [docs/home.md](docs/home.md) | Product overview, interactive examples, platform quick start, compatibility |
 | `/architecture/` | [docs/architecture.md](docs/architecture.md) | Boundaries, real dependency edges, boot sequence, relay matrix, state ownership |
 | `/compiler/` | [docs/compiler.md](docs/compiler.md) | Discovery, naming config, WXML → ProcGen, scoped CSS, scripts, manifest, output tree, diagnostics |
 | `/runtime/` | [docs/runtime.md](docs/runtime.md) | Host-independent service thread, naming, setData/observers, events, component semantics, adapter, built-ins, isolation, canvas |
@@ -40,6 +40,7 @@ src/
 ├── App.jsx                 # route lookup, titles
 ├── styles.css              # shared theme: hero, cards, sequence, tables, page nav
 ├── components/
+│   ├── Home.jsx            # product hero, live examples and feature grid
 │   ├── Layout.jsx          # header/nav/footer, derived from frontmatter
 │   └── ui.jsx              # Section/Card/Flow/Sequence/Table/CodeBlock/PageNav/Pill
 └── content/
@@ -59,6 +60,12 @@ Content is written from the source of truth across `tiny-devkit/tiny`
 `tiny-devkit/tiny-ios`, `tiny-devkit/tiny-devtool`, and `tiny-devkit/tiny-tests`.
 When behavior changes, update the relevant page rather than adding a generic
 marketing section.
+
+The home hero layers four local runtime captures from `assets/home/` in
+`src/components/Devices.jsx`. Refresh them from Desktop DevTools (ECharts three-column grid, refresh the WXML tree and select the first chart to populate the WXSS
+panel), the Web SDK embed example, and TinyHost running parity-demo on iOS
+(home) and Android (WebView button page). Capture app content only. Window
+bars, device borders and labels are rendered by the site.
 
 ## Build output
 

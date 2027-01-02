@@ -28,8 +28,15 @@ function stageBrandAssets() {
 
 stageBrandAssets()
 
+// Static docs builds may omit the debugger or ship only selected fixtures.
+const registry = path.join(publicDir, 'devtool/runtime/apps.json')
+const exampleIds = fs.existsSync(registry)
+  ? JSON.parse(fs.readFileSync(registry, 'utf8')).apps.map((app) => app.id)
+  : []
+
 export default defineConfig({
   base: siteBase,
+  define: { __TINY_EXAMPLE_IDS__: JSON.stringify(exampleIds) },
   // The embedded devtool is a build artifact, not source. `build:devtool`
   // writes it here so Vite serves it in dev and copies it to `dist/devtool/`
   // on build without polluting git.

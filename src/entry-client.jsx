@@ -11,3 +11,4 @@ const app = <App route={routeFromPath(window.location.pathname)} />
 // an empty shell, so it needs a plain render.
 if (container.firstChild) ReactDOM.hydrate(app, container)
 else ReactDOM.render(app, container)
+import './home.css'

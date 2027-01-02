@@ -160,3 +160,15 @@ test('rejects leaf directives', () => {
 test('rejects empty pills', () => {
   assert.match(rejection('## 标题一 {#one}\n\n状态 :pill[]{tone="good"}\n'), /pill 不能为空/)
 })
+
+test('landing page actions target sections and the playground is a leaf', async () => {
+  const file = path.join(here, '..', 'docs', 'home.md')
+  const { meta, blocks } = parseDocument(await readFile(file, 'utf8'), { file })
+  const sections = new Map(blocks.map((block) => [block.id, block]))
+  for (const [, href] of meta.actions) {
+    if (href.startsWith('#') && !href.startsWith('#/')) assert.ok(sections.has(href.slice(1)))
+  }
+  assert.equal(sections.get('playground').children[0].type, 'playground')
+  assert.equal(sections.get('product').children[0].layout, 'features')
+  assert.match(rejection(':::playground\n内容\n:::\n'), /不能包含内容/)
+})

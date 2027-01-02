@@ -109,24 +109,20 @@ export default function Layout({ route, children }) {
             />
             <span className="brand-copy">
               <strong>Tiny</strong>
-              <small>Mini-Program Engine</small>
             </span>
           </a>
 
           <div className="header-right">
-            <nav className={`site-nav${mobileOpen ? ' open' : ''}`} aria-label="主导航">
-              <a href={pageHref(homePage)} aria-current={route === '' ? 'page' : undefined}>
-                {homePage.meta.name}
-              </a>
-
-              {debuggerPage ? (
-                <a
-                  href={pageHref(debuggerPage)}
-                  aria-current={route === debuggerPage.route ? 'page' : undefined}
-                >
-                  {debuggerPage.meta.name}
-                </a>
-              ) : null}
+            <nav
+              className={`site-nav${mobileOpen ? ' open' : ''}`}
+              aria-label="主导航"
+              onClick={(event) => {
+                if (event.target.closest('a')) setMobileOpen(false)
+              }}
+            >
+              <a href={pageHref(homePage) + '#product'}>产品</a>
+              <a href={pageHref(homePage) + '#start'}>快速开始</a>
+              <a href={pageHref(homePage) + '#playground'}>在线体验</a>
 
               <div className={`nav-dropdown${techOpen ? ' open' : ''}`} ref={dropdownRef}>
                 <button
@@ -136,13 +132,13 @@ export default function Layout({ route, children }) {
                   aria-haspopup="true"
                   onClick={() => setTechOpen((value) => !value)}
                 >
-                  <span>技术拆解</span>
+                  <span>文档</span>
                   <svg className="nav-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="m6 9 6 6 6-6" />
                   </svg>
                 </button>
                 <div className="nav-dropdown-menu" role="menu">
-                  <div className="nav-dropdown-label">引擎内部技术拆解</div>
+                  <div className="nav-dropdown-label">技术文档</div>
                   {techPages.map((page, index) => (
                     <a
                       key={page.route}
@@ -161,12 +157,14 @@ export default function Layout({ route, children }) {
                 </div>
               </div>
 
+              {debuggerPage && <a href={pageHref(debuggerPage)} aria-current={route === 'debugger' ? 'page' : undefined}>开发者工具</a>}
+
               {statusPage ? (
                 <a
                   href={pageHref(statusPage)}
                   aria-current={route === statusPage.route ? 'page' : undefined}
                 >
-                  {statusPage.meta.name}
+                  兼容性
                 </a>
               ) : null}
 
@@ -244,7 +242,7 @@ export default function Layout({ route, children }) {
               </span>
             </a>
             <p className="footer-desc">
-              开源、宿主无关的跨端小程序引擎。把标准微信小程序无缝嵌入你的 Web、iOS 与 Android 应用，同时开放完整的底层技术拆解。
+              开源跨端小程序引擎，让小程序运行在你的应用里。
             </p>
           </div>
 

@@ -28,6 +28,7 @@ const CONTAINERS = new Set([
   'sequence',
   'flow',
   'embed',
+  'playground',
   'tabs',
   'tab',
   'showcase',
@@ -35,7 +36,7 @@ const CONTAINERS = new Set([
 
 const BUTTON_VARIANTS = new Set(['primary', 'ghost'])
 
-const CARDS_LAYOUTS = new Set(['three', 'four'])
+const CARDS_LAYOUTS = new Set(['three', 'four', 'features'])
 
 const BLOCK_NODES = new Set([
   'paragraph',
@@ -207,6 +208,10 @@ function parseContainer(node, state) {
   const name = node.name
   if (!CONTAINERS.has(name)) fail(state.file, line, `未知指令块：:::${name}`)
   const attrs = node.attributes ?? {}
+  if (name === 'playground') {
+    if (node.children?.length) fail(state.file, line, ':::playground 不能包含内容')
+    return { type: name }
+  }
   // `:::embed` is a leaf-like block: it renders an iframe and takes no body.
   if (name === 'embed') {
     if ((node.children ?? []).length > 0) fail(state.file, line, ':::embed 不能包含内容')
@@ -234,6 +239,9 @@ function parseContainer(node, state) {
       const layout = attrs.layout
       if (layout !== undefined && !CARDS_LAYOUTS.has(layout)) {
         fail(state.file, line, `:::cards 的 layout 只能是 ${[...CARDS_LAYOUTS].join(' / ')}`)
+      }
+      if (layout === 'features' && children.some((card) => !card.href)) {
+        fail(state.file, line, 'features 卡片需要 href')
       }
       return { type: 'cards', layout, children }
     }
